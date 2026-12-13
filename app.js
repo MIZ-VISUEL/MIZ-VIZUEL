@@ -1,4 +1,4 @@
-/* MIZ VISUEL — l'app · v1.0.0
+/* MIZ VISUEL — l'app · v1.0.2
    Gestion des comptes entre LF CONSULTING, RB CONSULTING, MIZ VISUEL, Léo et Robinson.
    Interface MIZ VISUEL UI : écrans en étapes, tuiles, pavé numérique maison. */
 (() => {
@@ -751,7 +751,7 @@
       '<div class="actions">' +
       '<button class="btn" data-act="actualiser">Actualiser les chiffres</button>' +
       (E.sheetUrl ? '<button class="btn" data-act="ouvrirSheet">Ouvrir le Google Sheet</button>' : '') +
-      '<button class="btn" data-act="changerServeur">Changer le lien du serveur</button>' +
+      '<button class="btn" data-act="changerServeur">' + (S.serveur === 'demo' ? 'Quitter la démo' : 'Changer le lien du serveur') + '</button>' +
       '<button class="btn danger" data-act="deconnexion">Se déconnecter</button></div>');
   }
 
@@ -764,7 +764,7 @@
       S.serveur = v; LS.set('miz_serveur', v); rendre();
     },
     modeDemo() { S.serveur = 'demo'; LS.set('miz_serveur', 'demo'); rendre(); },
-    changerServeur() { fermerFeuille(); deconnecter(); S.serveur = ''; LS.del('miz_serveur'); rendre(); },
+    changerServeur() { fermerFeuille(); deconnecter(true); LS.del('miz_serveur'); S.serveur = S.serveur === 'demo' ? (CFG.SERVEUR || '') : ''; rendre(); },
     choisirUtil(d) { S.connexion = { utilisateur: d.u, code: '', erreur: '' }; rendre(); },
     changerUtil() { S.connexion = { utilisateur: '', code: '', erreur: '' }; rendre(); },
     touche(d) {
