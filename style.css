@@ -1,4 +1,4 @@
-/* MIZ VISUEL — MIZ VISUEL UI · v1.0.4
+/* MIZ VISUEL — MIZ VISUEL UI · v2.0.0
    Noir de scène, texte blanc cassé, accent ambre. Une seule source de couleurs. */
 :root {
   --noir: #000000;
@@ -310,6 +310,47 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pied-page { text-align: center; color: var(--texte3); font-size: 11px; margin-top: 30px; }
 .hors-ligne { background: rgba(217,138,30,.12); color: var(--ambre); font-size: 12px; text-align: center; padding: 6px; }
 
+
+/* ---------- tuiles d'ajout : 3 côte à côte ---------- */
+.tuiles-ajout { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tuiles-ajout .tuile { min-height: 96px; padding: 12px 10px; }
+.tuiles-ajout .tuile .lib { font-size: 14px; }
+.tuiles-ajout .tuile .sous { font-size: 11px; }
+
+/* ---------- cagnottes (v2) ---------- */
+.cagnottes { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.cagnotte { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 16px; position: relative; overflow: hidden; }
+.cagnotte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ambre); }
+.cagnotte:nth-child(2)::before { background: var(--bleu); }
+.cg-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cg-nom { font-size: 18px; font-weight: 800; }
+.cg-holding { font-size: 11px; color: var(--texte3); letter-spacing: .08em; }
+.cg-val { font-size: 34px; font-weight: 600; letter-spacing: -.04em; margin: 6px 0 10px; }
+.cg-lignes > div { display: flex; justify-content: space-between; font-size: 13px; color: var(--texte2); padding: 4px 0; border-top: 1px solid var(--surface2); }
+.cg-lignes > div span:last-child { font-size: 13px; }
+.cg-doit {
+  margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+  padding: 10px 12px; border-radius: 10px; background: var(--ambre-fond); border: 1px solid rgba(217,138,30,.35); color: var(--texte1); font-size: 13px;
+}
+.cg-doit b { color: var(--ambre); }
+.cg-btn { color: var(--ambre); font-weight: 800; font-size: 13px; white-space: nowrap; }
+
+/* ---------- partage Léo / Robinson ---------- */
+.partage-outils { margin-bottom: 12px; align-items: center; }
+.bascule-unite { margin-left: auto; display: inline-flex; border: 1px solid var(--trait); border-radius: 20px; overflow: hidden; }
+.bascule-unite button { padding: 8px 14px; font-weight: 700; font-size: 14px; color: var(--texte2); background: var(--surface); }
+.bascule-unite button.sel { background: var(--ambre); color: #000; }
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.part-ligne {
+  background: var(--surface); border: 1px solid var(--trait); border-radius: 12px; padding: 12px 14px; text-align: left;
+  display: flex; flex-direction: column; gap: 2px; position: relative;
+}
+.part-ligne.sel { border-color: var(--ambre); background: var(--actif); }
+.part-ligne .pl-nom { font-size: 12px; color: var(--texte2); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.part-ligne .pl-val { font-size: 22px; font-weight: 600; }
+.part-ligne .pl-sous { font-size: 12px; color: var(--texte3); }
+.unite-gros { font-size: 16px; color: var(--texte3); font-weight: 500; }
+
 /* =====================================================================
    VERSION ORDINATEUR (écran de 900 px et plus)
    Menu latéral fixe, contenu centré, colonnes, fenêtres au centre.
@@ -358,10 +399,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .accueil-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
   .soldes-grille { grid-template-columns: repeat(3, 1fr); }
   .tuiles-ajout { grid-template-columns: repeat(3, 1fr); }
+  .tuiles-ajout .tuile { min-height: 112px; padding: 16px 14px 14px; }
+  .tuiles-ajout .tuile .lib { font-size: 16px; }
+  .tuiles-ajout .tuile .sous { font-size: 12px; }
   .tuiles-ajout .tuile.grande { grid-column: span 1; flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 112px; gap: 0; }
   .tuiles-ajout .tuile.grande .ico { width: 34px; height: 34px; border-radius: 10px; }
   .tuiles-ajout .tuile.grande .ico svg { width: 20px; height: 20px; }
   .suivre { display: none; }
+  .cagnottes { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cg-val { font-size: 40px; }
+  .cagnotte { padding: 20px 22px; }
   .tuile:hover, .opt:hover, .puce:hover, .item:hover { border-color: var(--texte3); }
   .item:hover { background: var(--surface2); }
   .dette button:hover { background: rgba(217,138,30,.22); }
