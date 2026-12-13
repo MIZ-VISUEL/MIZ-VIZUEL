@@ -6,7 +6,7 @@ App iPhone pour tenir les comptes entre **LF CONSULTING**, **RB CONSULTING** et 
 - **Base de données** : un Google Sheet sur le Drive, lisible et mis en forme aux couleurs MIZ VISUEL
 - **Pennylane** : récupère les mouvements bancaires des 3 sociétés et y envoie les justificatifs de dépense
 
-Version **1.0.0**
+Version **1.0.3**
 
 ---
 
@@ -45,7 +45,7 @@ L'app sert à **piloter**. La comptabilité officielle reste dans Pennylane : le
 3. Efface le contenu, puis colle tout le fichier [`apps-script/Code.gs`](apps-script/Code.gs). Renomme le projet **MIZ VISUEL** et enregistre.
 4. Recharge le Sheet : un menu **MIZ VISUEL** apparaît.
 5. **MIZ VISUEL › 1 · Installer / remettre en forme** : Google demande des autorisations (accès au Sheet, au Drive pour les justificatifs, et à Internet pour Pennylane). Accepte. Les onglets sont créés et mis en forme.
-6. **MIZ VISUEL › 2 · Codes d'accès de l'app** : choisis un code à 6 chiffres pour Léo, puis un pour Robinson.
+6. **MIZ VISUEL › 2 · Codes d'accès de l'app** : choisis un code à 4 chiffres pour Léo, puis un pour Robinson.
 7. **MIZ VISUEL › 3 · Connecter Pennylane** : colle le jeton API de chaque société.
    Pour le créer : dans Pennylane, va dans *Paramètres › Connectivité › Développeurs › Générer un jeton API*. Coche les droits **transactions** (lecture), **fournisseurs**, **factures fournisseurs** et **pièces jointes / file attachments**. Il faut un rôle dirigeant ou comptable.
 
@@ -54,7 +54,7 @@ L'app sert à **piloter**. La comptabilité officielle reste dans Pennylane : le
 Dans Apps Script : **Déployer › Nouveau déploiement**, type **Application Web**.
 
 - *Exécuter en tant que* : **Moi**
-- *Qui peut accéder* : **Tout le monde** (l'app est protégée par les codes à 6 chiffres ; 5 erreurs bloquent 15 min)
+- *Qui peut accéder* : **Tout le monde** (l'app est protégée par les codes à 4 chiffres ; 5 erreurs bloquent 15 min, puis 30 min, 1 h… jusqu'à 24 h)
 
 Copie le lien qui se termine par **/exec** et colle-le dans [`config.js`](config.js) (`SERVEUR: '…'`). Tu peux aussi le coller dans l'app au premier lancement.
 
@@ -66,7 +66,7 @@ Copie le lien qui se termine par **/exec** et colle-le dans [`config.js`](config
 2. Touche **Partager** (le carré avec la flèche), puis **Sur l'écran d'accueil**, puis **Ajouter**.
 3. Ouvre MIZ VISUEL depuis l'écran d'accueil, choisis ton prénom et tape ton code.
 
-Pour l'essayer sans serveur : ajoute `?demo=1` à l'adresse (code de démo : `000000`).
+Pour l'essayer sans serveur : ajoute `?demo=1` à l'adresse (code de démo : `0000`).
 
 ---
 

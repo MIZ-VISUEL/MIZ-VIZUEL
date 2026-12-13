@@ -1,6 +1,6 @@
 /**
  * MIZ VISUEL — serveur de l'app (Google Apps Script, lié au Google Sheet)
- * Version 1.0.0
+ * Version 1.0.3
  *
  * Le Google Sheet est la base de données. Ce script :
  *  - met le Sheet en forme aux couleurs MIZ VISUEL (menu MIZ VISUEL > Installer) ;
@@ -14,7 +14,7 @@
  */
 
 const MIZ = {
-  VERSION: '1.0.0',
+  VERSION: '1.0.3',
   FUSEAU: 'Europe/Paris',
   LIGNE_ENTETE: 2,           // ligne des titres de colonnes dans chaque onglet
   PREMIERE_LIGNE: 3,         // première ligne de données
@@ -24,7 +24,8 @@ const MIZ = {
   PENNYLANE: 'https://app.pennylane.com/api/external/v2',
   UTILISATEURS: ['Léo', 'Robinson'],
   ESSAIS_MAX: 5,             // essais de code avant blocage
-  BLOCAGE_MIN: 15,
+  BLOCAGE_MIN: 15,           // 1er blocage, puis doublé à chaque série d'erreurs
+  BLOCAGE_MAX_MIN: 1440,     // plafond : 24 h
   SESSION_JOURS: 120,
 };
 
@@ -473,11 +474,11 @@ function definirCodes() {
   const p = PropertiesService.getScriptProperties();
   MIZ.UTILISATEURS.forEach(u => {
     const rep = ui.prompt('Code d\'accès de ' + u,
-      'Choisis un code de 6 chiffres pour ' + u + ' (laisser vide pour ne pas changer).', ui.ButtonSet.OK_CANCEL);
+      'Choisis un code de 4 chiffres pour ' + u + ' (laisser vide pour ne pas changer).', ui.ButtonSet.OK_CANCEL);
     if (rep.getSelectedButton() !== ui.Button.OK) return;
     const code = rep.getResponseText().trim();
     if (!code) return;
-    if (!/^\d{6}$/.test(code)) { ui.alert('Le code doit faire exactement 6 chiffres. Rien n\'a été changé pour ' + u + '.'); return; }
+    if (!/^\d{4}$/.test(code)) { ui.alert('Le code doit faire exactement 4 chiffres. Rien n\'a été changé pour ' + u + '.'); return; }
     const sel = Utilities.getUuid();
     p.setProperty('CODE_' + cleUtil_(u), JSON.stringify({ sel: sel, h: hacher_(sel + code) }));
     p.deleteProperty('ESSAIS_' + cleUtil_(u));
@@ -586,15 +587,21 @@ function connexion_(utilisateur, code) {
   const k = cleUtil_(utilisateur);
   const brut = p.getProperty('CODE_' + k);
   if (!brut) throw new Error('Aucun code défini pour ' + utilisateur + '. Dans le Sheet : menu MIZ VISUEL > Codes d\'accès.');
-  const essais = JSON.parse(p.getProperty('ESSAIS_' + k) || '{"n":0,"jusqua":0}');
+  const essais = JSON.parse(p.getProperty('ESSAIS_' + k) || '{"n":0,"jusqua":0,"series":0}');
+  essais.series = essais.series || 0;
   if (essais.jusqua > Date.now()) {
     const min = Math.ceil((essais.jusqua - Date.now()) / 60000);
-    throw new Error('Trop d\'essais. Réessaie dans ' + min + ' min.');
+    throw new Error('Trop d\'essais. Réessaie dans ' + (min >= 90 ? Math.ceil(min / 60) + ' h' : min + ' min') + '.');
   }
   const ref = JSON.parse(brut);
   if (hacher_(ref.sel + String(code || '')) !== ref.h) {
     essais.n++;
-    if (essais.n >= MIZ.ESSAIS_MAX) { essais.n = 0; essais.jusqua = Date.now() + MIZ.BLOCAGE_MIN * 60000; }
+    if (essais.n >= MIZ.ESSAIS_MAX) {
+      // blocage qui double à chaque série : 15 min, 30 min, 1 h, 2 h… jusqu'à 24 h
+      essais.series++;
+      const minutes = Math.min(MIZ.BLOCAGE_MIN * Math.pow(2, essais.series - 1), MIZ.BLOCAGE_MAX_MIN);
+      essais.n = 0; essais.jusqua = Date.now() + minutes * 60000;
+    }
     p.setProperty('ESSAIS_' + k, JSON.stringify(essais));
     throw new Error('Code incorrect.');
   }

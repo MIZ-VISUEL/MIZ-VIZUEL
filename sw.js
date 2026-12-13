@@ -1,9 +1,9 @@
-// MIZ VISUEL — service worker · v1.0.2
+// MIZ VISUEL — service worker · v1.0.3
 // Garde l'interface en cache pour qu'elle s'ouvre même sans réseau.
 // Les données passent toujours par le réseau (jamais mises en cache ici).
-const CACHE = 'miz-visuel-1.0.2';
+const CACHE = 'miz-visuel-1.0.3';
 const FICHIERS = [
-  './', './index.html', './style.css?v=1.0.2', './app.js?v=1.0.2', './config.js?v=1.0.2',
+  './', './index.html', './style.css?v=1.0.3', './app.js?v=1.0.3', './config.js?v=1.0.3',
   './manifest.webmanifest', './assets/logo.png', './assets/oeil.png', './assets/apple-touch-icon.png',
 ];
 

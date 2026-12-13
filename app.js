@@ -1,4 +1,4 @@
-/* MIZ VISUEL — l'app · v1.0.2
+/* MIZ VISUEL — l'app · v1.0.3
    Gestion des comptes entre LF CONSULTING, RB CONSULTING, MIZ VISUEL, Léo et Robinson.
    Interface MIZ VISUEL UI : écrans en étapes, tuiles, pavé numérique maison. */
 (() => {
@@ -233,8 +233,8 @@
           '<button class="opt" style="min-height:84px;align-items:center;font-size:19px" data-act="choisirUtil" data-u="' + u + '">' + u + '</button>').join('') + '</div>';
     } else {
       h += '<div class="question" style="text-align:center">Bonjour ' + esc(C.utilisateur) + '</div>' +
-        '<p class="aide" style="text-align:center">Tape ton code à 6 chiffres.' + (S.serveur === 'demo' ? ' (démo : 000000)' : '') + '</p>' +
-        '<div class="points' + (C.erreur ? ' erreur' : '') + '">' + [0, 1, 2, 3, 4, 5].map(i => '<span class="' + (i < C.code.length ? 'plein' : '') + '"></span>').join('') + '</div>' +
+        '<p class="aide" style="text-align:center">Tape ton code à 4 chiffres.' + (S.serveur === 'demo' ? ' (démo : 0000)' : '') + '</p>' +
+        '<div class="points' + (C.erreur ? ' erreur' : '') + '">' + [0, 1, 2, 3].map(i => '<span class="' + (i < C.code.length ? 'plein' : '') + '"></span>').join('') + '</div>' +
         '<div class="msg-erreur">' + esc(C.erreur) + '</div>' +
         pave('code') +
         '<button class="btn" data-act="changerUtil" style="flex:none;margin-top:14px;background:none;border:0;color:var(--texte2)">Ce n\'est pas moi</button>';
@@ -771,10 +771,10 @@
       vibrer();
       if (d.cible === 'code') {
         const C = S.connexion;
-        if (d.k === 'eff') C.code = C.code.slice(0, -1); else if (C.code.length < 6) C.code += d.k;
+        if (d.k === 'eff') C.code = C.code.slice(0, -1); else if (C.code.length < 4) C.code += d.k;
         C.erreur = '';
         rendre();
-        if (C.code.length === 6) connexion();
+        if (C.code.length === 4) connexion();
         return;
       }
       const W = S.W;
@@ -947,7 +947,7 @@
       const versOp = (op, base) => Object.assign(base || { id: 'OP-' + Date.now().toString(36).toUpperCase(), saisiPar: S.connexion.utilisateur || S.utilisateur, source: 'App', plStatut: op.type === 'Dépense' ? 'Non' : '', justif: '', plRef: '', banqueRef: '' },
         op, { ht: arr(op.ttc - op.tva), plSociete: op.plSociete || (base && base.plSociete) || '' });
       switch (c.action) {
-        case 'connexion': if (c.code !== '000000') return { ok: false, erreur: 'Code incorrect (démo : 000000).' }; return { ok: true, session: 'demo', utilisateur: c.utilisateur };
+        case 'connexion': if (c.code !== '0000') return { ok: false, erreur: 'Code incorrect (démo : 0000).' }; return { ok: true, session: 'demo', utilisateur: c.utilisateur };
         case 'etat': return this.etat(d);
         case 'ajouter': case 'classer': {
           const o = versOp(c.op);
