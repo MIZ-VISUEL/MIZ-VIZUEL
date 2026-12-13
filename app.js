@@ -1,4 +1,4 @@
-/* MIZ VISUEL — l'app · v1.0.3
+/* MIZ VISUEL — l'app · v1.0.4
    Gestion des comptes entre LF CONSULTING, RB CONSULTING, MIZ VISUEL, Léo et Robinson.
    Interface MIZ VISUEL UI : écrans en étapes, tuiles, pavé numérique maison. */
 (() => {
@@ -36,6 +36,7 @@
 
   // ================================================================ icônes
   const I = {
+    maison: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>',
     moins: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M6 10l6 6 6-6M5 21h14"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V8M6 14l6-6 6 6M5 3h14"/></svg>',
     echange: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>',
@@ -193,6 +194,39 @@
   function vibrer() { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* rien */ } }
 
   // ================================================================ rendu
+  const mqOrdi = window.matchMedia('(min-width: 900px)');
+  const estOrdi = () => mqOrdi.matches;
+  mqOrdi.addEventListener ? mqOrdi.addEventListener('change', () => rendre()) : mqOrdi.addListener(() => rendre());
+
+  /** Pose l'écran. Sur ordinateur : menu latéral + contenu. */
+  function poser(html) {
+    document.body.classList.toggle('ordi', estOrdi());
+    if (estOrdi() && S.session && S.serveur) $app.innerHTML = '<div class="cadre-ordi">' + menuLateral() + '<div class="contenu">' + html + '</div></div>';
+    else $app.innerHTML = html;
+  }
+
+  function menuLateral() {
+    const E = S.etat || {};
+    const n = (E.banque || []).length;
+    const actif = v => (S.vue === v ? ' actif' : '');
+    const modeActif = m => (S.vue === 'assistant' && S.W && S.W.mode === m && !S.W.editId && !S.W.banqueRef ? ' actif' : '');
+    const L = (act, attrs, ico, lib, cls, badge) => '<button class="nav-item' + cls + '" data-act="' + act + '" ' + attrs + '><span class="nav-ico">' + ico + '</span><span>' + lib + '</span>' + (badge ? '<span class="nav-badge">' + badge + '</span>' : '') + '</button>';
+    return '<nav class="cote"><img class="cote-logo" src="assets/logo.png" alt="MIZ VISUEL">' +
+      '<div class="nav-groupe">' + L('aller', 'data-vue="accueil"', I.maison, 'Accueil', actif('accueil')) + '</div>' +
+      '<div class="nav-titre">Ajouter</div><div class="nav-groupe">' +
+      L('nouvelle', 'data-mode="Dépense"', I.moins, 'Dépense', modeActif('Dépense')) +
+      L('nouvelle', 'data-mode="Recette"', I.plus, 'Recette', modeActif('Recette')) +
+      L('nouvelle', 'data-mode="Remboursement"', I.echange, 'Remboursement', modeActif('Remboursement')) + '</div>' +
+      '<div class="nav-titre">Suivre</div><div class="nav-groupe">' +
+      L('aller', 'data-vue="classer"', I.banque, 'À classer', actif('classer'), n) +
+      L('aller', 'data-vue="historique"', I.liste, 'Historique', actif('historique')) +
+      L('aller', 'data-vue="chiffres"', I.chiffres, 'Chiffres', actif('chiffres')) + '</div>' +
+      '<div class="espace"></div>' +
+      (E.sheetUrl ? '<button class="nav-item" data-act="ouvrirSheet"><span class="nav-ico">' + I.fichier + '</span><span>Ouvrir le Sheet</span></button>' : '') +
+      '<button class="nav-item" data-act="reglages"><span class="nav-ico">' + I.reglages + '</span><span>' + esc(S.utilisateur) + ' · Réglages</span></button>' +
+      '<div class="cote-version">MIZ VISUEL ' + VERSION + (S.serveur === 'demo' ? ' · DÉMO' : '') + '</div></nav>';
+  }
+
   function rendre() {
     if (!S.serveur) return vueServeur();
     if (!S.session) return vueConnexion();
@@ -212,7 +246,7 @@
 
   // ---------------------------------------------------------------- premier lancement
   function vueServeur() {
-    $app.innerHTML = '<div class="connexion">' +
+    poser('<div class="connexion">' +
       '<img class="logo-grand" src="assets/logo.png" alt="MIZ VISUEL">' +
       '<div class="question">Lien du serveur</div>' +
       '<p class="aide">Colle le lien de l\'Application Web Google (il se termine par <span class="mono">/exec</span>). Il est donné une seule fois, à l\'installation.</p>' +
@@ -220,7 +254,7 @@
       '<div class="espace"></div>' +
       '<button class="btn principal" data-act="validerServeur" style="flex:none;width:100%">Continuer</button>' +
       '<button class="btn" data-act="modeDemo" style="flex:none;width:100%;margin-top:10px">Voir la démo</button>' +
-      '<div class="pied-page">MIZ VISUEL ' + VERSION + '</div></div>';
+      '<div class="pied-page">MIZ VISUEL ' + VERSION + '</div></div>');
   }
 
   // ---------------------------------------------------------------- connexion
@@ -240,7 +274,7 @@
         '<button class="btn" data-act="changerUtil" style="flex:none;margin-top:14px;background:none;border:0;color:var(--texte2)">Ce n\'est pas moi</button>';
     }
     h += '<div class="pied-page">MIZ VISUEL ' + VERSION + '</div></div>';
-    $app.innerHTML = h;
+    poser(h);
   }
 
   function pave(cible) {
@@ -252,11 +286,11 @@
   // ---------------------------------------------------------------- accueil
   function vueAccueil() {
     const E = S.etat;
-    if (!E) { $app.innerHTML = barre('', '') + '<main class="page"><div class="vide-liste"><b>Chargement…</b></div></main>'; return; }
+    if (!E) { poser(barre('', '') + '<main class="page"><div class="vide-liste"><b>Chargement…</b></div></main>'); return; }
     const dettes = qui_doit(E.soldes);
     const aClasser = (E.banque || []).length;
     let h = barre('', '');
-    h += '<main class="page">';
+    h += '<main class="page"><div class="accueil-grille"><section>';
     h += '<div class="section-titre">Qui doit quoi</div>';
     if (!dettes.length) h += '<div class="carte equilibre"><b>Tout est à l\'équilibre</b>Personne ne doit rien à personne.</div>';
     dettes.forEach((d, i) => {
@@ -268,20 +302,26 @@
       const v = (E.soldes || {})[e.nom] || 0;
       return '<div class="solde"><div class="nom">' + esc(e.nom) + '</div><div class="val chiffre ' + (v > 0.004 ? 'positif' : v < -0.004 ? 'negatif' : 'nul') + '">' +
         (v > 0.004 ? '+' : '') + fmt(v) + '</div></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></section><section>';
 
-    h += '<div class="section-titre">Ajouter</div><div class="tuiles">' +
+    h += '<div class="section-titre">Ajouter</div><div class="tuiles tuiles-ajout">' +
       tuile('nouvelle', 'Dépense', 'Un achat, un ticket, une facture', I.moins, 'c-ambre', 'data-mode="Dépense"', true) +
       tuile('nouvelle', 'Recette', 'De l\'argent qui rentre', I.plus, 'c-vert', 'data-mode="Recette"') +
       tuile('nouvelle', 'Remboursement', 'On se rend de l\'argent', I.echange, 'c-bleu', 'data-mode="Remboursement"') +
       '</div>';
-    h += '<div class="section-titre">Suivre</div><div class="tuiles">' +
+    if (estOrdi()) {
+      const der = (E.operations || []).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).slice(0, 8);
+      h += '<div class="section-titre">Dernières opérations<span class="espace"></span><button data-act="aller" data-vue="historique">Tout voir</button></div>' +
+        (der.length ? '<div class="liste">' + der.map(ligneOp).join('') + '</div>' : '<div class="carte vide-liste">Aucune opération pour l\'instant.</div>');
+    }
+    h += '</section></div>';
+    h += '<div class="section-titre suivre">Suivre</div><div class="tuiles suivre">' +
       tuile('aller', 'À classer', 'Mouvements de la banque', I.banque, 'c-ambre', 'data-vue="classer"', false, aClasser) +
       tuile('aller', 'Historique', (E.operations || []).length + ' opération' + ((E.operations || []).length > 1 ? 's' : ''), I.liste, 'c-gris', 'data-vue="historique"') +
       tuile('aller', 'Chiffres', 'Résultat de chaque société', I.chiffres, 'c-gris', 'data-vue="chiffres"', true) +
       '</div>';
     h += '<div class="pied-page">MIZ VISUEL ' + VERSION + ' · ' + esc(S.utilisateur) + (S.serveur === 'demo' ? ' · DÉMO' : '') + '</div></main>';
-    $app.innerHTML = h;
+    poser(h);
   }
 
   function tuile(act, lib, sous, ico, coul, attrs, grande, badge) {
@@ -345,8 +385,8 @@
     const W = S.W, o = W.op, e = W.etapes[W.i];
     const titre = W.editId ? 'Modifier' : W.banqueRef ? 'Classer' : W.mode === 'Dépense' ? 'Nouvelle dépense' : W.mode === 'Recette' ? 'Nouvelle recette' : 'Remboursement';
     let h = barre(titre, 'Étape ' + (W.i + 1) + ' sur ' + W.etapes.length, 'etapePrec');
-    h += '<div class="etapes">' + W.etapes.map((x, i) => '<span class="' + (i < W.i ? 'fait' : i === W.i ? 'cours' : '') + '"></span>').join('') + '</div>';
-    h += '<main class="page">';
+    h += '<div class="etapes etroite">' + W.etapes.map((x, i) => '<span class="' + (i < W.i ? 'fait' : i === W.i ? 'cours' : '') + '"></span>').join('') + '</div>';
+    h += '<main class="page etroite">';
 
     if (e === 'justif') {
       h += '<div class="question">Le justificatif</div><p class="aide">Prends le ticket ou la facture en photo. Il sera rangé dans le Drive et pourra partir dans Pennylane.</p>';
@@ -419,10 +459,10 @@
     h += '</main>';
     const dernier = W.i === W.etapes.length - 1;
     const masquerSuiv = e === 'justif' && !W.justif;
-    h += '<div class="pied">' + (masquerSuiv ? '' : '<button class="btn principal" data-act="' + (dernier ? 'enregistrer' : 'etapeSuiv') + '"' + (etapeValide(W) ? '' : ' disabled') + '>' +
+    h += '<div class="pied etroite">' + (masquerSuiv ? '' : '<button class="btn principal" data-act="' + (dernier ? 'enregistrer' : 'etapeSuiv') + '"' + (etapeValide(W) ? '' : ' disabled') + '>' +
       (dernier ? (W.editId ? 'Enregistrer les modifications' : 'Enregistrer') : 'Suivant') + '</button>') + '</div>';
     h += '<input type="file" id="photoIn" class="cache" accept="image/*" capture="environment"><input type="file" id="fichierIn" class="cache" accept="image/*,application/pdf">';
-    $app.innerHTML = h;
+    poser(h);
     lierChamps();
   }
 
@@ -591,7 +631,7 @@
         '<div class="droite"><div class="mt ' + (b.montant < 0 ? '' : 'positif') + '">' + (b.montant > 0 ? '+' : '') + fmt(b.montant) + '</div></div></button>').join('') + '</div>';
     }
     h += '</main>';
-    $app.innerHTML = h;
+    poser(h);
   }
 
   function ouvrirBanque(ref) {
@@ -635,7 +675,7 @@
       if (i === ops.length - 1) h += '</div>';
     });
     h += '</main>';
-    $app.innerHTML = h;
+    poser(h);
   }
 
   function ligneOp(o) {
@@ -731,14 +771,14 @@
     h += '<div class="kpis"><div class="kpi large"><div class="nom">Résultat</div><div class="val ' + (res > 0.004 ? 'positif' : res < -0.004 ? 'negatif' : '') + '">' + fmt(res) + '</div></div>' +
       '<div class="kpi"><div class="nom">Recettes</div><div class="val positif">' + fmt(rec) + '</div></div>' +
       '<div class="kpi"><div class="nom">Dépenses</div><div class="val c-ambre">' + fmt(dep) + '</div></div></div>';
-    h += '<div class="section-titre">Mois par mois</div><div class="carte"><div class="histo">' + parMois.map((x, i) =>
+    h += '<div class="duo"><div><div class="section-titre">Mois par mois</div><div class="carte"><div class="histo">' + parMois.map((x, i) =>
       '<div class="col"><div class="barres"><div class="b r" style="height:' + (x.r / maxM * 100) + '%"></div><div class="b d" style="height:' + (x.d / maxM * 100) + '%"></div></div><div class="m">' + MOIS_C[i] + '</div></div>').join('') +
       '</div><div class="legende"><span><i style="background:var(--vert)"></i>Recettes</span><span><i style="background:var(--ambre)"></i>Dépenses</span></div></div>';
-    h += '<div class="section-titre">Où part l\'argent</div><div class="carte">' + (cats.length ? cats.map(([c, v]) =>
+    h += '</div><div><div class="section-titre">Où part l\'argent</div><div class="carte">' + (cats.length ? cats.map(([c, v]) =>
       '<div class="cat-ligne"><div class="h"><span>' + esc(c) + '</span><span>' + fmt(v) + '</span></div><div class="jauge"><div style="width:' + (v / maxC * 100) + '%"></div></div></div>').join('')
-      : '<div class="vide-liste" style="padding:20px">Pas encore de dépense sur ' + S.annee + '.</div>') + '</div>';
+      : '<div class="vide-liste" style="padding:20px">Pas encore de dépense sur ' + S.annee + '.</div>') + '</div></div></div>';
     h += '</main>';
-    $app.innerHTML = h;
+    poser(h);
   }
 
   // ================================================================ réglages
@@ -896,6 +936,37 @@
     if (!el || el.disabled) return;
     const f = ACT[el.dataset.act];
     if (f) f(el.dataset, el);
+  });
+
+  // ================================================================ clavier (ordinateur)
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const champ = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (e.key === 'Escape') {
+      if (document.querySelector('.feuille')) return fermerFeuille();
+      if (S.vue === 'assistant' && S.W) return ACT.etapePrec();
+      if (S.session && S.vue !== 'accueil') return ACT.accueil();
+      return;
+    }
+    if (champ && e.key !== 'Enter') return;
+    const chiffre = /^[0-9]$/.test(e.key);
+    // code de connexion
+    if (S.serveur && !S.session && S.connexion.utilisateur) {
+      if (chiffre) { e.preventDefault(); ACT.touche({ cible: 'code', k: e.key }); }
+      else if (e.key === 'Backspace') { e.preventDefault(); ACT.touche({ cible: 'code', k: 'eff' }); }
+      return;
+    }
+    if (S.vue !== 'assistant' || !S.W || document.querySelector('.feuille')) return;
+    const etape = S.W.etapes[S.W.i];
+    if (etape === 'montant' && !champ) {
+      if (chiffre) { e.preventDefault(); return ACT.touche({ cible: 'montant', k: e.key }); }
+      if (e.key === ',' || e.key === '.') { e.preventDefault(); return ACT.touche({ cible: 'montant', k: ',' }); }
+      if (e.key === 'Backspace') { e.preventDefault(); return ACT.touche({ cible: 'montant', k: 'eff' }); }
+    }
+    if (e.key === 'Enter' && (document.activeElement || {}).tagName !== 'TEXTAREA') {
+      const b = document.querySelector('.pied .btn.principal');
+      if (b && !b.disabled) { e.preventDefault(); b.click(); }
+    }
   });
 
   // ================================================================ démo (sans serveur)

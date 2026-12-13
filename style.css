@@ -1,4 +1,4 @@
-/* MIZ VISUEL — MIZ VISUEL UI · v1.0.0
+/* MIZ VISUEL — MIZ VISUEL UI · v1.0.4
    Noir de scène, texte blanc cassé, accent ambre. Une seule source de couleurs. */
 :root {
   --noir: #000000;
@@ -309,3 +309,105 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 .pied-page { text-align: center; color: var(--texte3); font-size: 11px; margin-top: 30px; }
 .hors-ligne { background: rgba(217,138,30,.12); color: var(--ambre); font-size: 12px; text-align: center; padding: 6px; }
+
+/* =====================================================================
+   VERSION ORDINATEUR (écran de 900 px et plus)
+   Menu latéral fixe, contenu centré, colonnes, fenêtres au centre.
+   ===================================================================== */
+.accueil-grille > section { min-width: 0; }
+.duo > div { min-width: 0; }
+
+@media (min-width: 900px) {
+  body { font-size: 15px; -webkit-user-select: auto; user-select: auto; }
+  .cadre-ordi { display: flex; min-height: 100vh; }
+
+  /* menu latéral */
+  .cote {
+    position: sticky; top: 0; height: 100vh; width: 248px; flex: none;
+    background: var(--surface); border-right: 1px solid var(--trait);
+    display: flex; flex-direction: column; padding: 26px 14px 18px; overflow-y: auto;
+  }
+  .cote-logo { width: 128px; margin: 0 10px 26px; display: block; }
+  .nav-titre { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--texte3); margin: 18px 12px 6px; }
+  .nav-groupe { display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    padding: 10px 12px; border-radius: 10px; color: var(--texte2); font-weight: 600; font-size: 14px; position: relative;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--texte1); }
+  .nav-item.actif { background: var(--actif); color: var(--texte1); }
+  .nav-item.actif::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ambre); }
+  .nav-ico { width: 18px; height: 18px; display: grid; place-items: center; flex: none; }
+  .nav-ico svg { width: 18px; height: 18px; }
+  .nav-badge { margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ambre); color: #000; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .cote-version { font-size: 11px; color: var(--texte3); margin: 12px 12px 0; }
+
+  /* contenu */
+  .contenu { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .barre { padding: 18px 40px; min-height: 76px; background: rgba(0,0,0,.9); }
+  .barre .logo, .barre [data-act="reglages"] { display: none; }
+  .barre .titre { font-size: 20px; }
+  .barre .titre small { font-size: 13px; }
+  .page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 40px 60px; }
+  .page.etroite, .etapes.etroite { max-width: 640px; }
+  .etapes.etroite { width: 100%; margin: 18px auto 0; padding: 0 40px; box-sizing: content-box; max-width: 560px; }
+  .pied-page { display: none; }
+  .hors-ligne { padding: 8px; }
+
+  /* accueil en 2 colonnes */
+  .accueil-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .soldes-grille { grid-template-columns: repeat(3, 1fr); }
+  .tuiles-ajout { grid-template-columns: repeat(3, 1fr); }
+  .tuiles-ajout .tuile.grande { grid-column: span 1; flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 112px; gap: 0; }
+  .tuiles-ajout .tuile.grande .ico { width: 34px; height: 34px; border-radius: 10px; }
+  .tuiles-ajout .tuile.grande .ico svg { width: 20px; height: 20px; }
+  .suivre { display: none; }
+  .tuile:hover, .opt:hover, .puce:hover, .item:hover { border-color: var(--texte3); }
+  .item:hover { background: var(--surface2); }
+  .dette button:hover { background: rgba(217,138,30,.22); }
+
+  /* assistant */
+  .question { font-size: 28px; }
+  .pied {
+    position: sticky; bottom: 0; left: auto; right: auto; width: 100%; max-width: 640px; margin: 0 auto;
+    padding: 18px 40px 26px; background: linear-gradient(transparent, #000 30%); box-sizing: border-box;
+  }
+  .pave { max-width: 360px; margin-left: auto; margin-right: auto; }
+  .pave button { height: 52px; }
+  .pave::after { content: "Astuce : tu peux taper le montant au clavier, puis Entrée."; grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--texte3); margin-top: 4px; font-family: var(--police); }
+  .choix.un { grid-template-columns: 1fr 1fr; }
+  .btn:hover { filter: brightness(1.12); }
+
+  /* historique / à classer */
+  .item { padding: 14px 18px; }
+  .item .l1 { font-size: 15px; }
+  .liste + .mois { margin-top: 28px; }
+
+  /* chiffres */
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+  .kpi.large { grid-column: span 1; }
+  .kpi.large .val, .kpi .val { font-size: 28px; }
+  .duo { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
+  .histo { height: 240px; }
+  .histo .m { font-size: 11px; }
+
+  /* connexion : carte centrée */
+  .connexion { max-width: 440px; margin: 6vh auto; width: 100%; padding: 40px 36px; background: var(--surface); border: 1px solid var(--trait); border-radius: 22px; flex: none; }
+  .connexion .logo-grand { width: 180px; margin-bottom: 26px; }
+  body.ordi #app { justify-content: center; }
+
+  /* fenêtres (détail, confirmations) au centre de l'écran */
+  .feuille {
+    left: 50%; top: 50%; right: auto; bottom: auto; width: 540px; max-height: 86vh;
+    transform: translate(-50%, -50%); border-radius: 20px; border: 1px solid var(--trait);
+    padding: 26px 28px 26px; animation: apparait .2s ease;
+  }
+  .feuille .poignee { display: none; }
+  @keyframes apparait { from { opacity: 0; transform: translate(-50%, -46%); } }
+
+  .toast { left: auto; right: 32px; bottom: 32px; width: 380px; }
+}
+
+@media (min-width: 1280px) {
+  .soldes-grille { grid-template-columns: repeat(3, 1fr); }
+}
