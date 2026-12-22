@@ -1,4 +1,4 @@
-# MIZ VISUEL — Dossiers (v1.4.2)
+# MIZ VISUEL — Dossiers (v1.5.1)
 
 Module pour créer les dossiers MIZ VISUEL dans le navigateur, sans installation.
 
@@ -10,14 +10,20 @@ Les projets, images et logos de prestataires sont gardés dans le navigateur de 
 
 Fichiers : `index.html` (accueil), `design.html`, `technique.html`, `common.js`, `style.css`, `img/` (logos), `lib/` (jsPDF 2.5.1, JSZip 3.10.1).
 
-## Plans automatiques (v1.4.2)
+## Plans automatiques (v1.5.1)
 Depuis le MVR (positions des machines et ponts) + un DXF facultatif (salle, scène, blocs de machines) : vue de dessus avec ID et univers.adresse, vue de face avec hauteurs, une page par pont. Couleur et symbole par modèle, repris dans la légende. Le DWG doit être exporté en DXF.
 
-## SYNO & RACK (v1.4.2)
+## SYNO & RACK (v1.5.1)
 Glisser les PDF exportés par les apps SYNO et RACK : le module garde le schéma réseau + le tableau appareils / IP / câbles (1 page), et pour chaque rack non vide la face avant, la face arrière et la liste de montage (2 racks par page). Couvertures, vues de côté, rapport VLAN et racks vides sont ignorés.
 
-## Structure (v1.4.2)
+## Structure (v1.5.1)
 Les éléments de structure du MVR (Truss : Prolyte H30V, H40V…) sont lus avec leur modèle et leur longueur (fichier GDTF de la structure, sinon le nom : « 3m », « L300 »…). Ils sont dessinés à leur place sur la vue de dessus et la vue de face, et listés dans le matériel avec la longueur par élément et le métrage total.
 
-## Tri des calques (v1.4.2)
+## Tri des calques (v1.5.1)
 DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver chaque calque. Par défaut : lumière, scène, structure, accroches et salle cochés ; son, vidéo, mobilier, cotations, textes… décochés. Les points d'accroche (Support du MVR : moteurs, palans) sont dessinés sur la vue de dessus et comptés dans le matériel.
+
+## Formes réelles et gros fichiers (v1.5.x)
+- MVR : les modèles 3D (3DS) des structures et objets de scène sont lus ; leur emprise est dessinée en vue de dessus et de face. Les structures Vectorworks (« H30V-L300 », « H30V-C003 »…) donnent modèle et longueur.
+- DXF : lecture en flux (testé avec un fichier de 287 Mo) ; les volumes 3D sont réduits à leur contour ; les blocs des machines donnent leur forme.
+- Écran de chargement avec progression pour MVR, DXF, PDF SYNO / RACK et l'ouverture d'un projet.
+- Calques par défaut : L- / T- / Z- / M-LIGHT gardés ; S- / R- / V- / A- / SFX / cotes / crash / mesures décochés.

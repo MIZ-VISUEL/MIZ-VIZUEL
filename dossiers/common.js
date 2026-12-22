@@ -2,7 +2,7 @@
 // Tout est gardé dans le navigateur de chaque personne (IndexedDB) : projets, images, prestataires.
 'use strict';
 const MIZ = (() => {
-  const VERSION = '1.4.2';
+  const VERSION = '1.5.1';
 
   /* ---------- base locale ---------- */
   let dbp = null;
@@ -130,6 +130,21 @@ const MIZ = (() => {
     return now => { clearTimeout(t); t = setTimeout(run, now ? 30 : 800); };
   }
 
-  return { VERSION, get, put, del, all, uid, saveImage, imageURL, loadStored, prestas, download, fileSlug,
+  /* ---------- écran de chargement ---------- */
+  let ld = null;
+  function busy(title, frac, sub) {
+    if (!ld) {
+      ld = document.createElement('div'); ld.className = 'loader'; ld.setAttribute('role', 'status'); ld.setAttribute('aria-live', 'polite');
+      ld.innerHTML = '<div class="lb"><img src="img/logo-h.png" alt="MIZ VISUEL"><b></b><div class="bar"><i></i></div><span></span></div>';
+      document.body.appendChild(ld);
+    }
+    ld.hidden = false; ld.querySelector('b').textContent = title;
+    const bar = ld.querySelector('.bar'), i = bar.querySelector('i');
+    if (typeof frac === 'number') { bar.classList.remove('ind'); i.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; ld.querySelector('span').textContent = sub || Math.round(frac * 100) + ' %'; }
+    else { bar.classList.add('ind'); i.style.width = ''; ld.querySelector('span').textContent = sub || ''; }
+  }
+  function idle() { if (ld) ld.hidden = true; }
+
+  return { VERSION, busy, idle, get, put, del, all, uid, saveImage, imageURL, loadStored, prestas, download, fileSlug,
     loadImg, coverF, contain, poly, tracked, measureTracked, font, wrap, fit, slant, dot, cleanLogo, darken, autosaver };
 })();

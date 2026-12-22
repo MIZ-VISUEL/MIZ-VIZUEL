@@ -48,7 +48,9 @@ const PLANS = (() => {
   // on garde lumière, scène, structure, accroches, salle ; on enlève son, vidéo, mobilier, cotations, textes…
   const DROP = /(son|sound|audio|spk|speaker|enceinte|sub\b|line ?array|diff|video|vid[eé]o|projo ?video|camera|cam\b|mobilier|furniture|chaise|chair|table|deco|d[eé]cor ?vegetal|plante|cot(e|ation)|dim(ension)?|annot|text|txt|hach|hatch|defpoints|viewport|cartouche|title|titre|legende|legend|cadre|frame|logo|plomberie|cvc|hvac|incendie|secu|s[eé]curit|issue|evac|catering|bar\b|loge|wc|sanitaire|parking)/i;
   const KEEP = /(lum|light|lx|eclair|[eé]clair|fixture|proj|spot|wash|sc[eè]ne|stage|plateau|podium|praticable|riser|pont|truss|struct|accroch|rig|point|moteur|motor|hoist|palan|grid|gril|perche|salle|venue|mur|wall|contour|outline|batiment|building|plan|led|ecran ?led|frontlight|contre|face)/i;
-  const keepLayer = name => { const n = String(name || '0'); if (/^defpoints$/i.test(n)) return false; if (KEEP.test(n)) return true; return !DROP.test(n); };
+  // conventions de calques type Vectorworks : L- lumière, T- structure, Z- bâti / accroches ; S- son, R- son, V- vidéo, A- régies, SFX- effets
+  const PRE_KEEP = /^\s*(L|T|Z)\s*-|^\s*M-?LIGHT/i, PRE_DROP = /^\s*(S|R|V|A)\s*-|^\s*SFX|^\s*M-?SOUND|^\s*-\s*Cot|crash|mesure|booth/i;
+  const keepLayer = name => { const n = String(name || '0'); if (/^defpoints$/i.test(n)) return false; if (PRE_KEEP.test(n)) return true; if (PRE_DROP.test(n)) return false; if (KEEP.test(n)) return true; return !DROP.test(n); };
   const dropLayer = name => !keepLayer(name);
 
   /* ---------- DXF ---------- */
@@ -103,6 +105,108 @@ const PLANS = (() => {
     }
     return out;
   }
+  // lecture en flux (fichiers lourds, jusqu'à plusieurs centaines de Mo) : on ne garde que le dessin utile
+  async function parseDxfStream(blob, onProgress) {
+    const reader = blob.stream().getReader(), dec = new TextDecoder('utf-8');
+    const blocks = {}, model = []; let units = 0, section = null, lastVar = null, wantSecName = false;
+    let cur = null, inBlock = null, poly = null, readBytes = 0, lastTick = 0;
+    const H = pts => hullPts(pts);
+    const target = () => inBlock;
+    function circle(cx, cy, r, a0, a1, n) { const pts = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return pts; }
+    function addSegs(layer, segs, pts) {
+      if (inBlock) { for (const s of segs) inBlock.segs.push(s); if (pts) for (const p of pts) inBlock.pts.push(p); return; }
+      if (segs.length || (pts && pts.length)) model.push({ layer, segs, pts: pts || null });
+    }
+    const line = P => { const s = []; for (let i = 1; i < P.length; i++) s.push([P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]]); return s; };
+    function finish(e) {
+      if (!e) return; const T = e.type, L = e.c8 || '0';
+      if (section === 'HEADER') return;
+      if (section === 'BLOCKS' && T === 'BLOCK') { inBlock = { name: e.c2 || '', bx: e.x[0] || 0, by: e.y[0] || 0, segs: [], pts: [], ins: [] }; blocks[inBlock.name] = inBlock; return; }
+      if (T === 'ENDBLK') { inBlock = null; return; }
+      if (section !== 'ENTITIES' && section !== 'BLOCKS') return;
+      switch (T) {
+        case 'LINE': if (e.x.length && e.c11 !== undefined) addSegs(L, [[e.x[0], e.y[0], e.c11, e.c21]]); break;
+        case 'LWPOLYLINE': { const P = e.x.map((x, i) => [x, e.y[i]]); if ((e.c70 & 1) && P.length) P.push(P[0]); addSegs(L, line(P)); break; }
+        case 'CIRCLE': addSegs(L, line(circle(e.x[0], e.y[0], e.c40 || 0, 0, Math.PI * 2, 16))); break;
+        case 'ARC': { let a0 = (e.c50 || 0) * Math.PI / 180, a1 = (e.c51 || 0) * Math.PI / 180; if (a1 < a0) a1 += Math.PI * 2; addSegs(L, line(circle(e.x[0], e.y[0], e.c40 || 0, a0, a1, 10))); break; }
+        case '3DFACE': case 'SOLID': { const P = [[e.x[0], e.y[0]], [e.c11, e.c21], [e.c12, e.c22], [e.c13, e.c23]].filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])); addSegs(L, [], P); break; }
+        case 'INSERT': { const ins = { name: e.c2 || '', x: e.x[0] || 0, y: e.y[0] || 0, sx: e.c41 ?? 1, sy: e.c42 ?? 1, r: (e.c50 || 0) * Math.PI / 180, layer: L };
+          if (inBlock) inBlock.ins.push(ins); else model.push({ layer: L, ins }); break; }
+        case 'POLYLINE': poly = { layer: L, flags: e.c70 || 0, pts: [] }; break;
+        case 'VERTEX': if (poly) { const f = e.c70 || 0; if ((f & 128) && !(f & 64)) break; if (e.x.length) poly.pts.push([e.x[0], e.y[0]]); } break;
+        case 'SEQEND': if (poly) { if (poly.flags & (16 | 64)) addSegs(poly.layer, [], H(poly.pts)); else { const P = poly.pts; if ((poly.flags & 1) && P.length) P.push(P[0]); addSegs(poly.layer, line(P)); } poly = null; } break;
+      }
+    }
+    let rest = '', code = null;
+    const handle = (c, v) => {
+      if (c === 0) {
+        finish(cur); cur = null;
+        if (v === 'SECTION') { wantSecName = true; return; }
+        if (v === 'ENDSEC') { section = null; return; }
+        cur = { type: v, x: [], y: [] }; return;
+      }
+      if (wantSecName && c === 2) { section = v; wantSecName = false; return; }
+      if (section === 'HEADER') { if (c === 9) lastVar = v; else if (c === 70 && lastVar === '$INSUNITS') units = +v; return; }
+      if (!cur) return;
+      if (c === 10) cur.x.push(+v); else if (c === 20) cur.y.push(+v);
+      else if (c === 8 || c === 2) cur['c' + c] = v;
+      else if (c === 11 || c === 21 || c === 12 || c === 22 || c === 13 || c === 23 || c === 40 || c === 41 || c === 42 || c === 50 || c === 51 || c === 70) cur['c' + c] = +v;
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      const txt = done ? dec.decode() : dec.decode(value, { stream: true });
+      if (value) readBytes += value.byteLength;
+      const lines = (rest + txt).split('\n'); rest = done ? '' : lines.pop();
+      for (let i = 0; i < lines.length; i++) {
+        const s = lines[i].trim();
+        if (code === null) { code = parseInt(s, 10); if (Number.isNaN(code)) code = null; }
+        else { handle(code, s); code = null; }
+      }
+      if (onProgress && readBytes - lastTick > 8e6) { lastTick = readBytes; onProgress(readBytes / blob.size); await new Promise(r => setTimeout(r, 0)); }
+      if (done) break;
+    }
+    finish(cur);
+    // forme de chaque bloc : traits + contour des volumes (récursif, avec cache)
+    const shapeCache = new Map();
+    function shape(name, depth = 0) {
+      if (shapeCache.has(name)) return shapeCache.get(name);
+      const b = blocks[name]; if (!b || depth > 6) return { segs: [], pts: [] };
+      const segs = b.segs.map(s => [s[0] - b.bx, s[1] - b.by, s[2] - b.bx, s[3] - b.by]);
+      let pts = b.pts.map(p => [p[0] - b.bx, p[1] - b.by]);
+      for (const i of b.ins) {
+        const ch = shape(i.name, depth + 1), tf = tfIns(i);
+        if (segs.length < 20000) for (const s of ch.segs) { const a = tf(s[0], s[1]), c = tf(s[2], s[3]); segs.push([a[0] - b.bx, a[1] - b.by, c[0] - b.bx, c[1] - b.by]); }
+        for (const p of ch.pts) { const a = tf(p[0], p[1]); pts.push([a[0] - b.bx, a[1] - b.by]); }
+      }
+      if (pts.length > 64) pts = H(pts);
+      const r = { segs, pts }; shapeCache.set(name, r); return r;
+    }
+    function tfIns(i) { const cs = Math.cos(i.r), sn = Math.sin(i.r); return (x, y) => { x *= i.sx; y *= i.sy; return [x * cs - y * sn + i.x, x * sn + y * cs + i.y]; }; }
+    const k = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[units] || 0;
+    const out = { blocks: {}, ents: [], scale: k, layers: {}, truncated: false };
+    let budget = 600000;
+    for (const m of model) {
+      let segs = m.segs || [], pts = m.pts || [];
+      if (m.ins) { const sh = shape(m.ins.name), tf = tfIns(m.ins); segs = sh.segs.map(s => { const a = tf(s[0], s[1]), c = tf(s[2], s[3]); return [a[0], a[1], c[0], c[1]]; }); pts = sh.pts.map(p => tf(p[0], p[1])); }
+      if (pts.length > 2) { const h = H(pts); for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; segs.push([a[0], a[1], b[0], b[1]]); } }
+      if (!segs.length) continue;
+      if (budget <= 0) { out.truncated = true; break; }
+      budget -= segs.length;
+      out.ents.push({ block: m.ins ? m.ins.name : null, layer: m.layer, segs }); out.layers[m.layer] = (out.layers[m.layer] || 0) + 1;
+    }
+    for (const name in blocks) { const sh = shape(name); if (sh.segs.length || sh.pts.length > 2) { const s = sh.segs.slice(0, 4000); const h = sh.pts.length > 2 ? H(sh.pts) : []; for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; s.push([a[0], a[1], b[0], b[1]]); } out.blocks[name] = s; } }
+    if (!out.scale) { let mx = 0; for (const e of out.ents) for (const s of e.segs) mx = Math.max(mx, Math.abs(s[0]), Math.abs(s[1])); out.scale = mx && mx < 500 ? 1000 : 1; }
+    return out;
+  }
+  function hullPts(P) {
+    if (P.length < 3) return P.slice();
+    const p = P.filter(q => Number.isFinite(q[0]) && Number.isFinite(q[1])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    up.pop(); lo.pop(); return lo.concat(up);
+  }
   function blockFor(dxf, type) {
     if (!dxf) return null;
     const t = norm(type), words = String(type).split(/\s+/).slice(1).map(norm).filter(w => w.length > 2);
@@ -126,8 +230,8 @@ const PLANS = (() => {
       const dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys);
       return { name, list, axis: dx >= dy ? 'x' : 'y', z: zs[Math.floor(zs.length / 2)], len: Math.max(dx, dy) };
     }).sort((a, b) => b.z - a.z || a.name.localeCompare(b.name));
-    const S = (structs || []).filter(s => Number.isFinite(s.x) && s.len > 0);
-    return { F, legend, byType, trusses, structs: S, supports: [] };
+    const S = (structs || []).filter(s => Number.isFinite(s.x) && (s.len > 0 || s.top));
+    return { F, legend, byType, trusses, structs: S, supports: [], objs: [] };
   }
 
   /* ---------- dessin commun ---------- */
@@ -182,8 +286,18 @@ const PLANS = (() => {
 
   // éléments de structure : du point d'origine le long de leur axe
   const trussW = type => /h40|40v|x40|f34|f44/i.test(type) ? 400 : /h30|30v|x30|f33|f43/i.test(type) ? 300 : /f24|f23|h20|20/i.test(type) ? 220 : 300;
+  function poly2(c, V, P, fill, stroke, lw) {
+    if (!P || P.length < 2) return; c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(V.X(x), V.Y(y)) : c.moveTo(V.X(x), V.Y(y))); c.closePath();
+    if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1.2; c.stroke(); }
+  }
+  function drawObjects(c, t, V, objs, key) {
+    c.save(); c.globalAlpha = .7;
+    objs.slice().sort((a, b) => (a.zmax || 0) - (b.zmax || 0)).forEach(o => poly2(c, V, o[key], null, t.gr, 1.1));
+    c.restore();
+  }
   function drawStructsTop(c, t, V, structs) {
     structs.forEach(s => {
+      if (s.top) { poly2(c, V, s.top, t.alt, t.ink, 1.6); return; }
       const w = trussW(s.type), ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), nx = -sa * w / 2, ny = ca * w / 2;
       const x1 = s.x + ca * s.len, y1 = s.y + sa * s.len;
       const P = [[s.x + nx, s.y + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [s.x - nx, s.y - ny]];
@@ -207,7 +321,8 @@ const PLANS = (() => {
     const LEG = 460, A = { x: area.x, y: area.y, w: area.w - LEG - 40, h: area.h };
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     data.F.forEach(f => { minX = Math.min(minX, f.x); maxX = Math.max(maxX, f.x); minY = Math.min(minY, f.y); maxY = Math.max(maxY, f.y); });
-    data.structs.forEach(s => { const x1 = s.x + Math.cos(s.a || 0) * s.len, y1 = s.y + Math.sin(s.a || 0) * s.len; minX = Math.min(minX, s.x, x1); maxX = Math.max(maxX, s.x, x1); minY = Math.min(minY, s.y, y1); maxY = Math.max(maxY, s.y, y1); });
+    data.structs.forEach(s => { const P = s.top || [[s.x, s.y], [s.x + Math.cos(s.a || 0) * s.len, s.y + Math.sin(s.a || 0) * s.len]]; P.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }); });
+    if (opts.objFit && data.objs) data.objs.forEach(o => (o.top || []).forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }));
     if (dxf && opts.dxfFit) dxf.ents.filter(e => !opts.isOn || opts.isOn(e.layer)).forEach(e => e.segs.forEach(s => { const k = dxf.scale; minX = Math.min(minX, s[0] * k, s[2] * k); maxX = Math.max(maxX, s[0] * k, s[2] * k); minY = Math.min(minY, s[1] * k, s[3] * k); maxY = Math.max(maxY, s[1] * k, s[3] * k); }));
     const m = 1200; const V = fitBox(minX - m, minY - m, maxX + m, maxY + m, A, 20);
     c.save(); c.beginPath(); c.rect(A.x, A.y, A.w, A.h); c.clip();
@@ -223,6 +338,7 @@ const PLANS = (() => {
       c.save(); c.transform(V.k, 0, 0, -V.k, V.X(0), V.Y(0)); c.globalAlpha = .55; c.strokeStyle = t.gr; c.lineWidth = 1.2 / V.k; c.stroke(dxf._path); c.restore();
     }
     // structure réelle du MVR, sinon ponts déduits des machines
+    if (data.objs && data.objs.length) drawObjects(c, t, V, data.objs, 'top');
     if (data.structs.length) drawStructsTop(c, t, V, data.structs);
     else data.trusses.forEach(tr => {
       if (tr.list.length < 2 || tr.name === 'Sans accroche') return;
@@ -247,7 +363,8 @@ const PLANS = (() => {
     const xs = data.F.map(f => f.x), zs = data.F.map(f => f.z || 0);
     const V = fitBox(Math.min(...xs) - 1500, 0, Math.max(...xs) + 1500, Math.max(...zs, 1000) + 1500, A, 30);
     c.fillStyle = t.gr; c.fillRect(A.x, V.Y(0), A.w, 4);
-    data.structs.forEach(s => { const x1 = s.x + Math.cos(s.a || 0) * s.len, w = trussW(s.type) * V.k, vertical = Math.abs(Math.cos(s.a || 0)) < .2 && s.len > 0;
+    if (data.objs && data.objs.length) drawObjects(c, t, V, data.objs, 'face');
+    data.structs.forEach(s => { if (s.face) { poly2(c, V, s.face, t.alt, t.ink, 1.4); return; } const x1 = s.x + Math.cos(s.a || 0) * s.len, w = trussW(s.type) * V.k, vertical = Math.abs(Math.cos(s.a || 0)) < .2 && s.len > 0;
       c.fillStyle = t.alt; c.strokeStyle = t.gr; c.lineWidth = 1.4;
       const xa = V.X(Math.min(s.x, x1)), xb = V.X(Math.max(s.x, x1)); c.fillRect(xa, V.Y(s.z || 0) - w / 2, Math.max(w, xb - xa), w); c.strokeRect(xa, V.Y(s.z || 0) - w / 2, Math.max(w, xb - xa), w); });
     data.trusses.forEach(tr => {
@@ -287,5 +404,5 @@ const PLANS = (() => {
       c.font = '700 22px Inter, Arial, sans-serif'; c.fillStyle = t.ink; c.textBaseline = 'top'; const label = `${L.qty} × ${L.type}`; c.fillText(label, x + 50, y + 8); x += 80 + c.measureText(label).width; });
   }
 
-  return { dropLayer, parseDxf, prepare, topView, faceView, trussView, category, COLORS };
+  return { dropLayer, parseDxf, parseDxfStream, prepare, topView, faceView, trussView, category, COLORS };
 })();
