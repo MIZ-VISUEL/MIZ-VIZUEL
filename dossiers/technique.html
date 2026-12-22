@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.5.2">
+<link rel="stylesheet" href="style.css?v=1.6.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -133,10 +133,10 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.5.2"></script>
-<script src="plans.js?v=1.5.2"></script>
-<script src="synorack.js?v=1.5.2"></script>
-<script src="mvrgeo.js?v=1.5.2"></script>
+<script src="common.js?v=1.6.0"></script>
+<script src="plans.js?v=1.6.0"></script>
+<script src="synorack.js?v=1.6.0"></script>
+<script src="mvrgeo.js?v=1.6.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -344,9 +344,10 @@ function apply(M,p){return [p[0]*M[0][0]+p[1]*M[1][0]+p[2]*M[2][0]+M[3][0],p[0]*
 function vec(M,v){return [v[0]*M[0][0]+v[1]*M[1][0]+v[2]*M[2][0],v[0]*M[0][1]+v[1]*M[1][1]+v[2]*M[2][1],v[0]*M[0][2]+v[1]*M[1][2]+v[2]*M[2][2]]}
 function place(el){
   // position globale (mm) et orientation dans le plan
-  let p=[0,0,0],u=[1,0,0];let e=el;
-  while(e&&e.tagName!=='GeneralSceneDescription'){const M=mat(e);if(M){p=apply(M,p);u=vec(M,u)}e=e.parentElement}
-  return {x:Math.round(p[0]),y:Math.round(p[1]),z:Math.round(p[2]),a:Math.atan2(u[1],u[0])};
+  let p=[0,0,0],u=[1,0,0],v=[0,1,0],w=[0,0,1];let e=el;
+  while(e&&e.tagName!=='GeneralSceneDescription'){const M=mat(e);if(M){p=apply(M,p);u=vec(M,u);v=vec(M,v);w=vec(M,w)}e=e.parentElement}
+  const r=x=>Math.round(x*1e4)/1e4;
+  return {x:Math.round(p[0]),y:Math.round(p[1]),z:Math.round(p[2]),a:Math.atan2(u[1],u[0]),R:[...u,...v,...w].map(r)};
 }
 function holder(el){
   let p=el.parentElement;

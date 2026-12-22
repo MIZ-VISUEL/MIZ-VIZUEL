@@ -121,7 +121,7 @@ const PLANS = (() => {
     function finish(e) {
       if (!e) return; const T = e.type, L = e.c8 || '0';
       if (section === 'HEADER') return;
-      if (section === 'BLOCKS' && T === 'BLOCK') { inBlock = { name: e.c2 || '', bx: e.x[0] || 0, by: e.y[0] || 0, segs: [], pts: [], ins: [] }; blocks[inBlock.name] = inBlock; return; }
+      if (section === 'BLOCKS' && T === 'BLOCK') { inBlock = { name: e.c2 || '', bx: e.x[0] || 0, by: e.y[0] || 0, bz: e.z[0] || 0, segs: [], pts: [], ins: [], meshes: [] }; blocks[inBlock.name] = inBlock; return; }
       if (T === 'ENDBLK') { inBlock = null; return; }
       if (section !== 'ENTITIES' && section !== 'BLOCKS') return;
       switch (T) {
@@ -132,9 +132,9 @@ const PLANS = (() => {
         case '3DFACE': case 'SOLID': { const P = [[e.x[0], e.y[0]], [e.c11, e.c21], [e.c12, e.c22], [e.c13, e.c23]].filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])); addSegs(L, [], P); break; }
         case 'INSERT': { const ins = { name: e.c2 || '', x: e.x[0] || 0, y: e.y[0] || 0, sx: e.c41 ?? 1, sy: e.c42 ?? 1, r: (e.c50 || 0) * Math.PI / 180, layer: L };
           if (inBlock) inBlock.ins.push(ins); else model.push({ layer: L, ins }); break; }
-        case 'POLYLINE': poly = { layer: L, flags: e.c70 || 0, pts: [] }; break;
-        case 'VERTEX': if (poly) { const f = e.c70 || 0; if ((f & 128) && !(f & 64)) break; if (e.x.length) poly.pts.push([e.x[0], e.y[0]]); } break;
-        case 'SEQEND': if (poly) { if (poly.flags & (16 | 64)) addSegs(poly.layer, [], H(poly.pts)); else { const P = poly.pts; if ((poly.flags & 1) && P.length) P.push(P[0]); addSegs(poly.layer, line(P)); } poly = null; } break;
+        case 'POLYLINE': poly = { layer: L, flags: e.c70 || 0, pts: [], v: [], f: [] }; break;
+        case 'VERTEX': if (poly) { const f = e.c70 || 0; if ((f & 128) && !(f & 64)) { if (poly.flags & 64) poly.f.push([e.c71 || 0, e.c72 || 0, e.c73 || 0, e.c74 || 0]); break; } if (e.x.length) { poly.pts.push([e.x[0], e.y[0]]); poly.v.push(e.x[0], e.y[0], e.z[0] || 0); } } break;
+        case 'SEQEND': if (poly) { if ((poly.flags & 64) && inBlock && poly.f.length) inBlock.meshes.push({ v: poly.v, f: poly.f }); if (poly.flags & (16 | 64)) addSegs(poly.layer, [], H(poly.pts)); else { const P = poly.pts; if ((poly.flags & 1) && P.length) P.push(P[0]); addSegs(poly.layer, line(P)); } poly = null; } break;
       }
     }
     let rest = '', code = null;
@@ -143,12 +143,13 @@ const PLANS = (() => {
         finish(cur); cur = null;
         if (v === 'SECTION') { wantSecName = true; return; }
         if (v === 'ENDSEC') { section = null; return; }
-        cur = { type: v, x: [], y: [] }; return;
+        cur = { type: v, x: [], y: [], z: [] }; return;
       }
       if (wantSecName && c === 2) { section = v; wantSecName = false; return; }
       if (section === 'HEADER') { if (c === 9) lastVar = v; else if (c === 70 && lastVar === '$INSUNITS') units = +v; return; }
       if (!cur) return;
-      if (c === 10) cur.x.push(+v); else if (c === 20) cur.y.push(+v);
+      if (c === 10) cur.x.push(+v); else if (c === 20) cur.y.push(+v); else if (c === 30) cur.z.push(+v);
+      else if (c >= 71 && c <= 74) cur['c' + c] = +v;
       else if (c === 8 || c === 2) cur['c' + c] = v;
       else if (c === 11 || c === 21 || c === 12 || c === 22 || c === 13 || c === 23 || c === 40 || c === 41 || c === 42 || c === 50 || c === 51 || c === 70) cur['c' + c] = +v;
     };
@@ -195,6 +196,21 @@ const PLANS = (() => {
       out.ents.push({ block: m.ins ? m.ins.name : null, layer: m.layer, segs }); out.layers[m.layer] = (out.layers[m.layer] || 0) + 1;
     }
     for (const name in blocks) { const sh = shape(name); if (sh.segs.length || sh.pts.length > 2) { const s = sh.segs.slice(0, 4000); const h = sh.pts.length > 2 ? H(sh.pts) : []; for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; s.push([a[0], a[1], b[0], b[1]]); } out.blocks[name] = s; } }
+    // maillages 3D des blocs (machines) : arêtes uniques, allégées
+    out.meshes = {};
+    for (const name in blocks) {
+      const b = blocks[name]; if (!b.meshes.length) continue;
+      const V = [], E = new Set(); let off = 0;
+      for (const m of b.meshes) {
+        const n = m.v.length / 3;
+        for (let i = 0; i < n; i++) V.push(m.v[i * 3] - b.bx, m.v[i * 3 + 1] - b.by, m.v[i * 3 + 2] - b.bz);
+        for (const fc of m.f) { const ids = fc.filter(x => x); for (let i = 0; i < ids.length; i++) { const a = ids[i], c2 = ids[(i + 1) % ids.length]; if (a < 0) continue; const ia = Math.abs(a) - 1 + off, ib = Math.abs(c2) - 1 + off; if (ia === ib) continue; E.add(ia < ib ? ia * 1e7 + ib : ib * 1e7 + ia); } }
+        off += n;
+      }
+      let edges = [...E]; const step = Math.max(1, Math.ceil(edges.length / 2500)); if (step > 1) edges = edges.filter((_, i) => i % step === 0);
+      const ea = new Uint32Array(edges.length * 2); edges.forEach((k2, i) => { ea[i * 2] = Math.floor(k2 / 1e7); ea[i * 2 + 1] = k2 % 1e7; });
+      out.meshes[name] = { v: new Float32Array(V), e: ea };
+    }
     if (!out.scale) { let mx = 0; for (const e of out.ents) for (const s of e.segs) mx = Math.max(mx, Math.abs(s[0]), Math.abs(s[1])); out.scale = mx && mx < 500 ? 1000 : 1; }
     return out;
   }
@@ -249,6 +265,18 @@ const PLANS = (() => {
   const ua = f => f.univ && f.addr ? `${f.univ}.${String(f.addr).padStart(3, '0')}` : '';
   function fixtureMark(c, t, L, dxf, f, px, py, s, a, pxPerMm) {
     const col = t.bw ? t.ink : L.color, fill = t.bw ? (L.idx % 2 ? t.bg : t.ink) : L.color;
+    const mesh = L.block && dxf && dxf.meshes && dxf.meshes[L.block];
+    if (mesh && f && pxPerMm) {
+      const k = (dxf.scale || 1) * pxPerMm, R = f.R, v = mesh.v, e = mesh.e, n = v.length / 3, sx = new Float32Array(n), sy = new Float32Array(n);
+      const ca = Math.cos(a || 0), sa = Math.sin(a || 0);
+      for (let i = 0; i < n; i++) { const x = v[i * 3], y = v[i * 3 + 1], z = v[i * 3 + 2]; let wx, wy;
+        if (R) { wx = x * R[0] + y * R[3] + z * R[6]; wy = x * R[1] + y * R[4] + z * R[7]; } else { wx = x * ca - y * sa; wy = x * sa + y * ca; }
+        sx[i] = px + wx * k; sy[i] = py - wy * k; }
+      c.save(); c.strokeStyle = col; c.lineWidth = .9; c.globalAlpha = .9; c.beginPath();
+      for (let i = 0; i < e.length; i += 2) { c.moveTo(sx[e[i]], sy[e[i]]); c.lineTo(sx[e[i + 1]], sy[e[i + 1]]); }
+      c.stroke(); c.restore();
+      return;
+    }
     if (L.block && dxf && dxf.blocks[L.block] && pxPerMm) {
       const k = dxf.scale * pxPerMm, segs = dxf.blocks[L.block];
       c.save(); c.translate(px, py); c.rotate(-(a || 0)); c.strokeStyle = col; c.lineWidth = 2.2; c.beginPath();

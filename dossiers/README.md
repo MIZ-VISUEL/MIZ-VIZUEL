@@ -27,3 +27,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - DXF : lecture en flux (testé avec un fichier de 287 Mo) ; les volumes 3D sont réduits à leur contour ; les blocs des machines donnent leur forme.
 - Écran de chargement avec progression pour MVR, DXF, PDF SYNO / RACK et l'ouverture d'un projet.
 - Calques par défaut : L- / T- / Z- / M-LIGHT gardés ; S- / R- / V- / A- / SFX / cotes / crash / mesures décochés.
+- v1.6.0 : les projecteurs sont dessinés avec leur vraie forme, depuis les blocs 3D du DXF (maillage vu de dessus, orienté comme dans le MVR), à la couleur de leur modèle.
