@@ -103,7 +103,7 @@ const PLANS = (() => {
   }
 
   /* ---------- préparation ---------- */
-  function prepare(fixtures, dxf) {
+  function prepare(fixtures, dxf, structs) {
     const F = fixtures.filter(f => Number.isFinite(f.x) && Number.isFinite(f.y));
     const types = [...new Set(F.map(f => f.type))].sort();
     const legend = types.map((type, i) => ({ type, idx: i, color: COLORS[i % COLORS.length], cat: category(type), block: blockFor(dxf, type), qty: F.filter(f => f.type === type).length }));
@@ -115,7 +115,8 @@ const PLANS = (() => {
       const dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys);
       return { name, list, axis: dx >= dy ? 'x' : 'y', z: zs[Math.floor(zs.length / 2)], len: Math.max(dx, dy) };
     }).sort((a, b) => b.z - a.z || a.name.localeCompare(b.name));
-    return { F, legend, byType, trusses };
+    const S = (structs || []).filter(s => Number.isFinite(s.x) && s.len > 0);
+    return { F, legend, byType, trusses, structs: S };
   }
 
   /* ---------- dessin commun ---------- */
@@ -162,6 +163,22 @@ const PLANS = (() => {
     c.font = '700 18px Inter, Arial, sans-serif'; c.textBaseline = 'top'; c.fillText(`${mm / 1000} m`, x + w + 12, y - 6);
   }
 
+  // éléments de structure : du point d'origine le long de leur axe
+  const trussW = type => /h40|40v|x40|f34|f44/i.test(type) ? 400 : /h30|30v|x30|f33|f43/i.test(type) ? 300 : /f24|f23|h20|20/i.test(type) ? 220 : 300;
+  function drawStructsTop(c, t, V, structs) {
+    structs.forEach(s => {
+      const w = trussW(s.type), ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), nx = -sa * w / 2, ny = ca * w / 2;
+      const x1 = s.x + ca * s.len, y1 = s.y + sa * s.len;
+      const P = [[s.x + nx, s.y + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [s.x - nx, s.y - ny]];
+      c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(V.X(x), V.Y(y)) : c.moveTo(V.X(x), V.Y(y))); c.closePath();
+      c.fillStyle = t.alt; c.fill(); c.strokeStyle = t.gr; c.lineWidth = 1.6; c.stroke();
+      // croisillons façon treillis
+      const n = Math.max(1, Math.round(s.len / 500)); c.beginPath();
+      for (let k = 0; k < n; k++) { const a0 = k / n * s.len, a1 = (k + 1) / n * s.len;
+        c.moveTo(V.X(s.x + ca * a0 + nx), V.Y(s.y + sa * a0 + ny)); c.lineTo(V.X(s.x + ca * a1 - nx), V.Y(s.y + sa * a1 - ny)); }
+      c.lineWidth = .8; c.stroke();
+    });
+  }
   /* ---------- vues ---------- */
   function fitBox(minX, minY, maxX, maxY, area, pad) {
     const w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
@@ -173,6 +190,7 @@ const PLANS = (() => {
     const LEG = 460, A = { x: area.x, y: area.y, w: area.w - LEG - 40, h: area.h };
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     data.F.forEach(f => { minX = Math.min(minX, f.x); maxX = Math.max(maxX, f.x); minY = Math.min(minY, f.y); maxY = Math.max(maxY, f.y); });
+    data.structs.forEach(s => { const x1 = s.x + Math.cos(s.a || 0) * s.len, y1 = s.y + Math.sin(s.a || 0) * s.len; minX = Math.min(minX, s.x, x1); maxX = Math.max(maxX, s.x, x1); minY = Math.min(minY, s.y, y1); maxY = Math.max(maxY, s.y, y1); });
     if (dxf && opts.dxfFit) dxf.ents.forEach(e => e.segs.forEach(s => { const k = dxf.scale; minX = Math.min(minX, s[0] * k, s[2] * k); maxX = Math.max(maxX, s[0] * k, s[2] * k); minY = Math.min(minY, s[1] * k, s[3] * k); maxY = Math.max(maxY, s[1] * k, s[3] * k); }));
     const m = 1200; const V = fitBox(minX - m, minY - m, maxX + m, maxY + m, A, 20);
     c.save(); c.beginPath(); c.rect(A.x, A.y, A.w, A.h); c.clip();
@@ -182,8 +200,9 @@ const PLANS = (() => {
       for (const e of dxf.ents) { if (e.block && skip.has(e.block)) continue; for (const s of e.segs) { c.moveTo(V.X(s[0] * dxf.scale), V.Y(s[1] * dxf.scale)); c.lineTo(V.X(s[2] * dxf.scale), V.Y(s[3] * dxf.scale)); } }
       c.stroke();
     }
-    // ponts
-    data.trusses.forEach(tr => {
+    // structure réelle du MVR, sinon ponts déduits des machines
+    if (data.structs.length) drawStructsTop(c, t, V, data.structs);
+    else data.trusses.forEach(tr => {
       if (tr.list.length < 2 || tr.name === 'Sans accroche') return;
       const xs = tr.list.map(f => f.x), ys = tr.list.map(f => f.y), w = 300 * V.k;
       c.fillStyle = t.alt; c.strokeStyle = t.gr; c.lineWidth = 1.5;
@@ -204,6 +223,9 @@ const PLANS = (() => {
     const xs = data.F.map(f => f.x), zs = data.F.map(f => f.z || 0);
     const V = fitBox(Math.min(...xs) - 1500, 0, Math.max(...xs) + 1500, Math.max(...zs, 1000) + 1500, A, 30);
     c.fillStyle = t.gr; c.fillRect(A.x, V.Y(0), A.w, 4);
+    data.structs.forEach(s => { const x1 = s.x + Math.cos(s.a || 0) * s.len, w = trussW(s.type) * V.k, vertical = Math.abs(Math.cos(s.a || 0)) < .2 && s.len > 0;
+      c.fillStyle = t.alt; c.strokeStyle = t.gr; c.lineWidth = 1.4;
+      const xa = V.X(Math.min(s.x, x1)), xb = V.X(Math.max(s.x, x1)); c.fillRect(xa, V.Y(s.z || 0) - w / 2, Math.max(w, xb - xa), w); c.strokeRect(xa, V.Y(s.z || 0) - w / 2, Math.max(w, xb - xa), w); });
     data.trusses.forEach(tr => {
       if (tr.name === 'Sans accroche') return;
       const y = V.Y(tr.z), x0 = V.X(Math.min(...tr.list.map(f => f.x)) - 400), x1 = V.X(Math.max(...tr.list.map(f => f.x)) + 400);
