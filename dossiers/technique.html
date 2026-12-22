@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.0.1">
+<link rel="stylesheet" href="style.css?v=1.0.2">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -102,7 +102,7 @@
 
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/jszip.min.js"></script>
-<script src="common.js?v=1.0.1"></script>
+<script src="common.js?v=1.0.2"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -196,12 +196,12 @@ function matRows(){
 function pageMat(c,t,i,n){
   frame(c,t,'Matériel','Liste du matériel',i,n);
   const R=matRows(),total=S.fixtures.length,univ=new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size;
-  const cols=[['Qté',180],['Fixture',900],['Mode',600],['Canaux',200],['Univers',380]];
+  const cols=[['Qté',180],['Fixture',1000],['Mode',700],['Univers',380]];
   let x=AREA.x;const y0=AREA.y;
   font(c,700,20);c.fillStyle=t.mu;cols.forEach(([k,w])=>{tracked(c,k.toUpperCase(),x+14,y0+14,2.6);x+=w});
   R.slice(0,PERPAGE-3).forEach((e,r)=>{const y=y0+60+r*ROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(AREA.x,y,AREA.w,ROWH)}
-    const v=[String(e.qty),e.type,e.mode,e.ch?String(e.ch):'—',[...e.u].sort((a,b)=>a-b).join(', ')||'—'];
-    x=AREA.x;v.forEach((s,k)=>{font(c,k===0?900:500,k===0?30:26);c.fillStyle=k===0?t.ac:(k===2||k===4?t.mu:t.ink);c.fillText(fit(c,s,cols[k][1]-28),x+14,y+(k===0?9:12));x+=cols[k][1]})});
+    const v=[String(e.qty),e.type,(e.mode||'—')+(e.ch?`/${e.ch}ch`:''),[...e.u].sort((a,b)=>a-b).join(', ')||'—'];
+    x=AREA.x;v.forEach((s,k)=>{font(c,k===0?900:500,k===0?30:26);c.fillStyle=k===0?t.ac:(k===3?t.mu:t.ink);c.fillText(fit(c,s,cols[k][1]-28),x+14,y+(k===0?9:12));x+=cols[k][1]})});
   const y=y0+60+Math.min(R.length,PERPAGE-3)*ROWH+40;
   font(c,900,40);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y);const tw=c.measureText(`${total} machines`).width;font(c,600,30);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+40,y+6);
   if(R.length>PERPAGE-3){font(c,500,22);c.fillStyle=t.mu;c.fillText(`+ ${R.length-(PERPAGE-3)} autres références`,AREA.x+14,y+60)}
