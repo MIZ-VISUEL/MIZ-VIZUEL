@@ -44,13 +44,20 @@ const PLANS = (() => {
     c.restore();
   }
 
+  /* ---------- tri des calques ---------- */
+  // on garde lumière, scène, structure, accroches, salle ; on enlève son, vidéo, mobilier, cotations, textes…
+  const DROP = /(son|sound|audio|spk|speaker|enceinte|sub\b|line ?array|diff|video|vid[eé]o|projo ?video|camera|cam\b|mobilier|furniture|chaise|chair|table|deco|d[eé]cor ?vegetal|plante|cot(e|ation)|dim(ension)?|annot|text|txt|hach|hatch|defpoints|viewport|cartouche|title|titre|legende|legend|cadre|frame|logo|plomberie|cvc|hvac|incendie|secu|s[eé]curit|issue|evac|catering|bar\b|loge|wc|sanitaire|parking)/i;
+  const KEEP = /(lum|light|lx|eclair|[eé]clair|fixture|proj|spot|wash|sc[eè]ne|stage|plateau|podium|praticable|riser|pont|truss|struct|accroch|rig|point|moteur|motor|hoist|palan|grid|gril|perche|salle|venue|mur|wall|contour|outline|batiment|building|plan|led|ecran ?led|frontlight|contre|face)/i;
+  const keepLayer = name => { const n = String(name || '0'); if (/^defpoints$/i.test(n)) return false; if (KEEP.test(n)) return true; return !DROP.test(n); };
+  const dropLayer = name => !keepLayer(name);
+
   /* ---------- DXF ---------- */
   function parseDxf(text) {
     const P = window.DxfParser && (window.DxfParser.default || window.DxfParser);
     const d = new P().parseSync(text);
     const u = d.header && d.header.$INSUNITS;
     const k = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[u] || 0;
-    const out = { blocks: {}, ents: [], scale: k };
+    const out = { blocks: {}, ents: [], scale: k, kept: new Set(), dropped: new Set() };
     const conv = (e, depth = 0) => {
       // segments en coordonnées DXF (unités du fichier)
       const segs = [];
@@ -68,7 +75,7 @@ const PLANS = (() => {
         const b = d.blocks && d.blocks[e.name]; if (!b || !b.entities) return segs;
         const sx = e.xScale || 1, sy = e.yScale || 1, r = (e.rotation || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
         const bx = b.position ? b.position.x : 0, by = b.position ? b.position.y : 0;
-        for (const be of b.entities) for (const s of conv(be, depth + 1)) {
+        for (const be of b.entities) if (!(be.layer && be.layer !== '0' && dropLayer(be.layer))) for (const s of conv(be, depth + 1)) {
           const tf = (x, y) => { x = (x - bx) * sx; y = (y - by) * sy; return [x * cs - y * sn + e.position.x, x * sn + y * cs + e.position.y]; };
           const [a, b2] = [tf(s[0], s[1]), tf(s[2], s[3])]; segs.push([a[0], a[1], b2[0], b2[1]]);
         }
@@ -82,6 +89,9 @@ const PLANS = (() => {
       if (segs.length) out.blocks[name] = segs;
     }
     for (const e of d.entities || []) {
+      const ly = e.layer || '0';
+      if (dropLayer(ly)) { out.dropped.add(ly); continue; }
+      out.kept.add(ly);
       const segs = conv(e);
       if (segs.length) out.ents.push({ block: e.type === 'INSERT' ? e.name : null, segs });
     }
@@ -116,7 +126,7 @@ const PLANS = (() => {
       return { name, list, axis: dx >= dy ? 'x' : 'y', z: zs[Math.floor(zs.length / 2)], len: Math.max(dx, dy) };
     }).sort((a, b) => b.z - a.z || a.name.localeCompare(b.name));
     const S = (structs || []).filter(s => Number.isFinite(s.x) && s.len > 0);
-    return { F, legend, byType, trusses, structs: S };
+    return { F, legend, byType, trusses, structs: S, supports: [] };
   }
 
   /* ---------- dessin commun ---------- */
@@ -143,7 +153,7 @@ const PLANS = (() => {
       c.fillStyle = col; c.beginPath(); c.arc(px, py, Math.max(3, s * .15), 0, Math.PI * 2); c.fill();
     } else symbol(c, L.cat, px, py, s, a, fill, col, t.bw);
   }
-  function legendPanel(c, t, x, y, w, h, legend, title) {
+  function legendPanel(c, t, x, y, w, h, legend, title, supports) {
     c.textBaseline = 'top';
     c.font = '700 18px Inter, Arial, sans-serif'; c.fillStyle = t.mu; MIZ.tracked(c, (title || 'Légende').toUpperCase(), x, y, 2.6);
     let yy = y + 44; const rowH = 58;
@@ -156,6 +166,12 @@ const PLANS = (() => {
       c.font = '900 26px Inter, Arial, sans-serif'; c.fillStyle = t.ac; const q = String(L.qty), qw = c.measureText(q).width; c.fillText(q, x + w - qw, yy + 6);
       yy += rowH;
     });
+    if (supports && supports.length && yy + rowH <= y + h) {
+      const cx = x + 26, cy = yy + 18, r = 13; c.strokeStyle = t.ac; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.moveTo(cx - 9, cy - 9); c.lineTo(cx + 9, cy + 9); c.moveTo(cx + 9, cy - 9); c.lineTo(cx - 9, cy + 9); c.stroke();
+      c.font = '700 22px Inter, Arial, sans-serif'; c.fillStyle = t.ink; c.fillText('Point d’accroche', x + 64, yy + 2);
+      c.font = '500 17px Inter, Arial, sans-serif'; c.fillStyle = t.mu; c.fillText('Moteur / palan / élingue', x + 64, yy + 30);
+      c.font = '900 26px Inter, Arial, sans-serif'; c.fillStyle = t.ac; const q = String(supports.length), qw = c.measureText(q).width; c.fillText(q, x + w - qw, yy + 6);
+    }
   }
   function scaleBar(c, t, x, y, pxPerMm) {
     const opts = [500, 1000, 2000, 5000, 10000]; let mm = opts.find(v => v * pxPerMm > 120) || 10000;
@@ -209,6 +225,8 @@ const PLANS = (() => {
       if (tr.axis === 'x') { const y = ys.reduce((a, b) => a + b) / ys.length; c.fillRect(V.X(Math.min(...xs) - 400), V.Y(y) - w / 2, (Math.max(...xs) - Math.min(...xs) + 800) * V.k, w); }
       else { const x = xs.reduce((a, b) => a + b) / xs.length; c.fillRect(V.X(x) - w / 2, V.Y(Math.max(...ys) + 400), w, (Math.max(...ys) - Math.min(...ys) + 800) * V.k); }
     });
+    (data.supports || []).forEach(p => { const x = V.X(p.x), y = V.Y(p.y), r = Math.max(9, Math.min(18, 260 * V.k));
+      c.strokeStyle = t.ac; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.moveTo(x - r * .7, y - r * .7); c.lineTo(x + r * .7, y + r * .7); c.moveTo(x + r * .7, y - r * .7); c.lineTo(x - r * .7, y + r * .7); c.stroke(); });
     const s = Math.max(14, Math.min(34, 420 * V.k)), lab = Math.max(.75, Math.min(1.2, s / 26));
     data.F.forEach(f => fixtureMark(c, t, data.byType[f.type], dxf, f, V.X(f.x), V.Y(f.y), s, f.a, V.k));
     if (opts.labels) data.F.forEach(f => labelBox(c, t, V.X(f.x), V.Y(f.y) + s * .7, String(f.fid || ''), ua(f), lab));
@@ -216,7 +234,7 @@ const PLANS = (() => {
     scaleBar(c, t, A.x + 10, A.y + A.h - 24, V.k);
     c.font = '700 18px Inter, Arial, sans-serif'; c.fillStyle = t.mu; c.textBaseline = 'top'; c.textAlign = 'center';
     MIZ.tracked(c, 'PUBLIC', A.x + A.w / 2 - 40, A.y + A.h - 30, 3); c.textAlign = 'left';
-    legendPanel(c, t, area.x + area.w - LEG, area.y, LEG, area.h, data.legend);
+    legendPanel(c, t, area.x + area.w - LEG, area.y, LEG, area.h, data.legend, null, data.supports);
   }
   function faceView(c, t, area, data) {
     const LEG = 460, A = { x: area.x, y: area.y, w: area.w - LEG - 40, h: area.h };
@@ -263,5 +281,5 @@ const PLANS = (() => {
       c.font = '700 22px Inter, Arial, sans-serif'; c.fillStyle = t.ink; c.textBaseline = 'top'; const label = `${L.qty} × ${L.type}`; c.fillText(label, x + 50, y + 8); x += 80 + c.measureText(label).width; });
   }
 
-  return { parseDxf, prepare, topView, faceView, trussView, category, COLORS };
+  return { dropLayer, parseDxf, prepare, topView, faceView, trussView, category, COLORS };
 })();
