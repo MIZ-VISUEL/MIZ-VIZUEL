@@ -60,8 +60,8 @@ const SYNORACK = (() => {
         const y0 = yOf(pg, /^OCCUPATION/) ?? .1, y1 = yOf(pg, /^NOTESDEMONTAGE/) ?? .7;
         r.list = crop(pg.cv, .03, Math.max(0, y0 - .02), .97, y1 - .01);
       } else if (f.includes('VUEDECOTE')) continue;
-      else if (f.includes('FACEARRIERE')) r.back = crop(pg.cv, .03, .1, .97, .935);
-      else if (f.includes('FACEAVANT')) r.front = crop(pg.cv, .03, .1, .97, .935);
+      else if (f.includes('FACEARRIERE')) r.back = crop(pg.cv, .03, .1, .97, .915);
+      else if (f.includes('FACEAVANT')) r.front = crop(pg.cv, .03, .1, .97, .915);
     }
     return [...racks.values()].filter(r => !r.empty && (r.front || r.list));
   }
@@ -74,7 +74,9 @@ const SYNORACK = (() => {
     const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height;
     const c = o.getContext('2d'); c.drawImage(cv, 0, 0);
     const d = c.getImageData(0, 0, o.width, o.height), p = d.data;
-    for (let i = 0; i < p.length; i += 4) { const g = 255 - (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11); p[i] = p[i + 1] = p[i + 2] = g; }
+    // fond noir → blanc ; chaque trait est renforcé (les gris foncés du PDF deviennent bien lisibles)
+    const bg = p[0] * .3 + p[1] * .59 + p[2] * .11;
+    for (let i = 0; i < p.length; i += 4) { const L = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; const g = 255 - Math.max(0, Math.min(255, (L - bg - 3) * 4.4)); p[i] = p[i + 1] = p[i + 2] = g; }
     c.putImageData(d, 0, 0); invCache.set(cv, o); return o;
   }
   function fitIn(c, img, x, y, w, h) {
