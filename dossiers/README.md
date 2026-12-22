@@ -28,3 +28,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - Écran de chargement avec progression pour MVR, DXF, PDF SYNO / RACK et l'ouverture d'un projet.
 - Calques par défaut : L- / T- / Z- / M-LIGHT gardés ; S- / R- / V- / A- / SFX / cotes / crash / mesures décochés.
 - v1.6.0 : les projecteurs sont dessinés avec leur vraie forme, depuis les blocs 3D du DXF (maillage vu de dessus, orienté comme dans le MVR), à la couleur de leur modèle.
+- v1.7.0 : plus de vues automatiques (plans = tes captures ou PDF). Légende et structure lues dans le MVR et modifiables à la main (+ lignes perso). Légende (modèle + mode) à glisser sur n'importe quelle page et à déplacer. Interface simplifiée. PDF acceptés pour les plans.

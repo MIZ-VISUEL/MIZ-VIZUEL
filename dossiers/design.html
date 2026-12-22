@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier design</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.6.0">
+<link rel="stylesheet" href="style.css?v=1.7.0">
 </head>
 <body>
 <header class="top">
@@ -20,39 +20,37 @@
 <fieldset>
 <legend>Projet</legend>
 <label class="f" for="name">Nom du projet</label>
-<input type="text" id="name" placeholder="Se remplit avec le nom de tes rendus">
+<input type="text" id="name" >
 <label class="f" for="client">Client</label>
-<input type="text" id="client" placeholder="Ex. : Mairie de Chartres">
+<input type="text" id="client" >
 <label class="f" for="date">Date</label>
-<input type="text" id="date" placeholder="Ex. : 14 juillet 2027">
+<input type="text" id="date" >
 <label class="f" for="eyebrow">Sous-titre</label>
 <input type="text" id="eyebrow" value="Scénographie lumière">
 </fieldset>
 
 <fieldset>
 <legend>Rendus</legend>
-<label class="drop" id="rdrop">Glisse tes rendus ici ou clique pour les choisir<br>JPG ou PNG · l’étoile choisit la couverture<input type="file" id="rfile" accept="image/*" multiple></label>
+<label class="drop" id="rdrop">Déposer les rendus<input type="file" id="rfile" accept="image/*" multiple></label>
 <div class="rlist" id="rlist"></div>
-<p class="note">Cadrage : fais glisser chaque image dans l’aperçu, + et − pour zoomer.</p>
 </fieldset>
 
 <fieldset>
 <legend>Page scène</legend>
-<div class="tog"><label for="sceneOn">Afficher la vue structure</label><input type="checkbox" id="sceneOn" checked></div>
-<label class="drop" id="sdrop">Rendu structure · lumière d’ambiance<input type="file" id="sfile" accept="image/*"></label>
+<div class="tog"><label for="sceneOn">Afficher</label><input type="checkbox" id="sceneOn" checked></div>
+<label class="drop" id="sdrop">Rendu structure<input type="file" id="sfile" accept="image/*"></label>
 </fieldset>
 
 <fieldset>
 <legend>Prestataire</legend>
-<div class="tog"><label for="prestaOn">Afficher le logo du prestataire</label><input type="checkbox" id="prestaOn" checked></div>
+<div class="tog"><label for="prestaOn">Afficher</label><input type="checkbox" id="prestaOn" checked></div>
 <div class="lib" id="lib"></div>
-<label class="f" for="pname">Ajouter un prestataire</label>
 <div class="row"><input type="text" id="pname" placeholder="Nom"><label class="btn" for="pfile">Logo…</label><input type="file" id="pfile" accept="image/*" style="display:none"></div>
-<p class="note" id="libnote">Un logo blanc ou noir sur fond uni est détouré tout seul.</p>
+<p class="note" id="libnote" hidden></p>
 </fieldset>
 
 <fieldset style="border:0">
-<legend>Contact (page de fin)</legend>
+<legend>Contact</legend>
 <label class="f" for="cname">Nom</label><input type="text" id="cname" value="Léo FEVRE">
 <label class="f" for="crole">Fonction</label><input type="text" id="crole" value="Light designer · MIZ VISUEL">
 <label class="f" for="cphone">Téléphone</label><input type="text" id="cphone" value="06 51 26 61 57">
@@ -66,14 +64,13 @@
 <div class="dlg" id="xdlg" hidden role="dialog" aria-modal="true" aria-labelledby="xtitle">
 <div class="box">
 <h2 id="xtitle">Pages à exporter</h2>
-<p>Décoche les pages à laisser de côté. La numérotation suit les pages gardées.</p>
 <div class="xl" id="xlist"></div>
 <div class="ft"><button class="btn" type="button" id="xall" style="margin-right:auto">Tout cocher</button><button class="btn" type="button" id="xno">Annuler</button><button class="btn pri" type="button" id="xgo">Exporter</button></div>
 </div>
 </div>
 
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="common.js?v=1.6.0"></script>
+<script src="common.js?v=1.7.0"></script>
 <script>
 {
 const W=1920,H=1080,AC='#D98A1E',BG='#0B0B0B',INK='#F0F0F0',GR='#7A7A7A',MU='#8A8A8A';
@@ -163,7 +160,7 @@ function draw(){
     P.forEach((p,i)=>{
       let d=box.children[i];
       if(!d){d=document.createElement('div');d.className='pg';
-        d.innerHTML='<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre de la page (ex. : Vue face)"><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="1152" height="648"></canvas></div>';box.appendChild(d);
+        d.innerHTML='<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre"><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="1920" height="1080"></canvas></div>';box.appendChild(d);
         const z=document.createElement('div');z.className='zm';[['−','Dézoomer',1/1.15],['+','Zoomer',1.15],['⟲','Recentrer',0]].forEach(([s,l,f])=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.title=l;b.setAttribute('aria-label',l+' la photo');b.onclick=()=>zoomBy(i,f);z.appendChild(b)});d.querySelector('.cw').appendChild(z);
         d.querySelector('.tt').addEventListener('input',e=>{e.stopPropagation();const q=pages()[i];if(q&&q.title){q.title.set(e.target.value);draw()}});
         d.querySelector('.ex input').addEventListener('change',e=>{e.stopPropagation();const q=pages()[i];if(q){q.f(!e.target.checked);draw()}});
@@ -174,7 +171,7 @@ function draw(){
       if(p.title&&document.activeElement!==tt)tt.value=p.title.get();
       const ex=d.querySelector('.ex input');ex.checked=p.inc;ex.setAttribute('aria-label',`Exporter la page ${p.name}`);
       const cv=d.querySelector('canvas');cv.setAttribute('aria-label',`Page ${p.name}`);
-      {const g=cv.getContext('2d');g.setTransform(.6,0,0,.6,0,0);p.draw(g);}
+      {const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);p.draw(g);}
     });
   });
 }
@@ -254,7 +251,7 @@ $('pfile').onchange=async()=>{
   const blob=await M.cleanLogo(f);const image=await M.saveImage(blob);
   const it={id:M.uid(),name,image,at:Date.now()};await M.put('prestas',it);
   it.img=await M.loadImg(URL.createObjectURL(blob));
-  S.lib.push(it);S.presta=it;$('prestaOn').checked=true;$('pname').value='';$('libnote').textContent='Enregistré dans ta bibliothèque (sur cet appareil).';renderLib();draw();
+  S.lib.push(it);S.presta=it;$('prestaOn').checked=true;$('pname').value='';renderLib();draw();
 };
 
 /* ---------- sauvegarde ---------- */

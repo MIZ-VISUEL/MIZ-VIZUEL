@@ -112,5 +112,17 @@ const SYNORACK = (() => {
       });
     });
   }
-  return { readSyno, readRack, pageSyno, pageRacks };
+  // n'importe quel PDF : une image par page
+  async function pdfImages(blob) {
+    const pdf = await open(blob), out = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n), vp = page.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      out.push(await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9)));
+      cv.width = cv.height = 0;
+    }
+    return out;
+  }
+  return { readSyno, readRack, pageSyno, pageRacks, pdfImages };
 })();

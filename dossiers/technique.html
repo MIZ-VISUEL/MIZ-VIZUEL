@@ -6,12 +6,23 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.6.0">
+<link rel="stylesheet" href="style.css?v=1.7.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
 .mvr span{color:var(--mu)}
 .pg canvas{aspect-ratio:2480/1754}
+.drop{min-height:56px}
+.legchip{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px dashed var(--ac);border-radius:6px;color:var(--ac);font-weight:700;cursor:grab;margin-bottom:10px;user-select:none}
+.edl{display:flex;flex-direction:column;gap:6px}
+.edr{display:grid;gap:6px;align-items:center}
+.edr input{min-height:38px!important;font-size:14px!important;padding:0 8px!important}
+.edr.leg{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto}
+.edr.st{grid-template-columns:52px minmax(0,1fr) 72px auto}
+.edr.off input{opacity:.35}
+.pg .stk{margin-left:auto;min-height:36px;padding:0 12px;font-size:14px}
+.pg .stk+.ex{margin-left:0}
+.pg .cw.over{outline:2px dashed var(--ac);outline-offset:4px}
 </style>
 </head>
 <body>
@@ -25,87 +36,76 @@
 <form id="f" autocomplete="off">
 <fieldset>
 <legend>Projet</legend>
-<label class="f" for="name">Nom du projet</label><input type="text" id="name" placeholder="Ex. : 14 juillet Hippodrome">
-<label class="f" for="client">Client</label><input type="text" id="client" placeholder="Ex. : Mairie de Chartres">
-<label class="f" for="lieu">Lieu</label><input type="text" id="lieu" placeholder="Ex. : Hippodrome de Chartres">
-<div class="row"><div style="flex:1"><label class="f" for="date">Date</label><input type="text" id="date" placeholder="14.07.2027"></div><div style="width:110px"><label class="f" for="version">Version</label><input type="text" id="version" value="V1"></div></div>
-</fieldset>
-
-<fieldset>
-<legend>Impression</legend>
-<div class="seg" role="radiogroup" aria-label="Couleurs">
+<label class="f" for="name">Nom</label><input type="text" id="name">
+<label class="f" for="client">Client</label><input type="text" id="client">
+<label class="f" for="lieu">Lieu</label><input type="text" id="lieu">
+<div class="row"><div style="flex:1"><label class="f" for="date">Date</label><input type="text" id="date"></div><div style="width:110px"><label class="f" for="version">Version</label><input type="text" id="version" value="V1"></div></div>
+<div class="seg" role="radiogroup" aria-label="Couleurs" style="margin-top:14px">
 <label><input type="radio" name="theme" id="thColor" value="color" checked><span>Couleur</span></label>
 <label><input type="radio" name="theme" id="thBw" value="bw"><span>Noir et blanc</span></label>
 </div>
-<p class="note">Format A3 paysage.</p>
 </fieldset>
 
 <fieldset>
-<legend>Sections</legend>
+<legend>Pages</legend>
 <div class="tog"><label for="onCover">Couverture</label><input type="checkbox" id="onCover" checked></div>
-<div class="tog"><label for="onPlans">Plans d’implantation</label><input type="checkbox" id="onPlans" checked></div>
+<div class="tog"><label for="onPlans">Plans</label><input type="checkbox" id="onPlans" checked></div>
 <div class="tog"><label for="onPatch">Patch DMX</label><input type="checkbox" id="onPatch" checked></div>
-<div class="tog"><label for="onSyno">Synoptique</label><input type="checkbox" id="onSyno" checked></div>
-<div class="tog"><label for="onMat">Liste du matériel</label><input type="checkbox" id="onMat" checked></div>
+<div class="tog"><label for="onSyno">Synoptique &amp; racks</label><input type="checkbox" id="onSyno" checked></div>
+<div class="tog"><label for="onMat">Matériel</label><input type="checkbox" id="onMat" checked></div>
 </fieldset>
 
 <fieldset>
-<legend>Fichier MVR</legend>
-<label class="drop" id="mdrop">Glisse ton fichier .mvr (Capture, grandMA3…)<br>ID, fixtures, modes et adresses DMX sont lus tout seuls<input type="file" id="mfile" accept=".mvr,.zip"></label>
+<legend>MVR</legend>
+<label class="drop" id="mdrop">Déposer le .mvr<input type="file" id="mfile" accept=".mvr,.zip"></label>
 <div class="mvr" id="mvrinfo" hidden></div>
+<button class="btn" type="button" id="layBtn" hidden style="width:100%;margin-top:10px">Calques</button>
 </fieldset>
 
 <fieldset>
-<legend>Plans automatiques (MVR + DXF)</legend>
-<div class="tog"><label for="onTop">Vue de dessus</label><input type="checkbox" id="onTop" checked></div>
-<div class="tog"><label for="onFace">Vue de face</label><input type="checkbox" id="onFace" checked></div>
-<div class="tog"><label for="onTruss">Une page par pont</label><input type="checkbox" id="onTruss" checked></div>
-<div class="tog"><label for="onLabels">ID et adresses sur la vue de dessus</label><input type="checkbox" id="onLabels" checked></div>
-<button class="btn" type="button" id="layBtn" hidden style="width:100%;margin-top:12px">Choisir les calques…</button>
-<label class="drop" id="ddrop">Glisse le DXF de la salle / scène (facultatif)<br>Ses blocs de machines donnent la forme des fixtures<input type="file" id="dfile" accept=".dxf"></label>
-<div class="mvr" id="dxfinfo" hidden></div>
-<p class="note">Le DXF doit être dans le même repère que le MVR (même origine).</p>
+<legend>Légende</legend>
+<div class="legchip" id="legchip" draggable="true" tabindex="0" role="button" aria-label="Glisser la légende sur une page">⠿ Glisser sur une page</div>
+<div class="edl" id="legEd"></div>
+<button class="btn" type="button" id="legAdd" style="width:100%;margin-top:8px">+ Ligne</button>
 </fieldset>
 
 <fieldset>
-<legend>Plans d’implantation (captures)</legend>
-<label class="drop" id="pdrop">Glisse tes captures de plans (vue de dessus, face, 3D…)<input type="file" id="pfile2" accept="image/*" multiple></label>
+<legend>Structure</legend>
+<div class="edl" id="stEd"></div>
+<button class="btn" type="button" id="stAdd" style="width:100%;margin-top:8px">+ Ligne</button>
+</fieldset>
+
+<fieldset>
+<legend>Plans</legend>
+<label class="drop" id="pdrop">Déposer les captures<input type="file" id="pfile2" accept="image/*,application/pdf,.pdf" multiple></label>
 <div class="rlist" id="plist"></div>
 </fieldset>
 
 <fieldset>
-<legend>SYNO &amp; RACK (PDF de tes apps)</legend>
-<label class="drop" id="yndrop">PDF de l’app SYNO<br>Schéma + tableau appareils / IP / câbles<input type="file" id="ynfile" accept="application/pdf,.pdf"></label>
+<legend>Synoptique &amp; racks</legend>
+<label class="drop" id="yndrop">PDF SYNO<input type="file" id="ynfile" accept="application/pdf,.pdf"></label>
 <div class="mvr" id="yninfo" hidden></div>
-<label class="drop" id="rkdrop">PDF de l’app RACK<br>Faces avant / arrière + liste de montage<input type="file" id="rkfile" accept="application/pdf,.pdf"></label>
+<label class="drop" id="rkdrop">PDF RACK<input type="file" id="rkfile" accept="application/pdf,.pdf"></label>
 <div class="mvr" id="rkinfo" hidden></div>
-<p class="note">Le module trie les pages et garde l’essentiel : 1 page synoptique, 1 page pour 2 racks. Les racks vides sont ignorés.</p>
-</fieldset>
-
-<fieldset>
-<legend>Synoptique (captures)</legend>
-<label class="drop" id="sdrop">Glisse tes synoptiques (réseau, DMX…)<input type="file" id="sfile" accept="image/*" multiple></label>
-<div class="rlist" id="slist"></div>
 </fieldset>
 
 <fieldset>
 <legend>Couverture</legend>
-<label class="drop" id="cdrop">Image de couverture (facultatif)<input type="file" id="cfile" accept="image/*"></label>
+<label class="drop" id="cdrop">Image<input type="file" id="cfile" accept="image/*"></label>
 </fieldset>
 
 <fieldset>
 <legend>Prestataire</legend>
-<div class="tog"><label for="prestaOn">Afficher le logo du prestataire</label><input type="checkbox" id="prestaOn" checked></div>
+<div class="tog"><label for="prestaOn">Afficher</label><input type="checkbox" id="prestaOn" checked></div>
 <div class="lib" id="lib"></div>
-<label class="f" for="pname">Ajouter un prestataire</label>
-<div class="row"><input type="text" id="pname" placeholder="Nom"><label class="btn" for="plogo">Logo…</label><input type="file" id="plogo" accept="image/*" style="display:none"></div>
+<div class="row" style="margin-top:10px"><input type="text" id="pname" placeholder="Nom" aria-label="Nom du prestataire"><label class="btn" for="plogo">Logo</label><input type="file" id="plogo" accept="image/*" style="display:none"></div>
 </fieldset>
 
 <fieldset style="border:0">
-<legend>Contacts (cartouche et couverture)</legend>
-<label class="f" for="ld">Light designer</label><input type="text" id="ld" value="Léo FEVRE · 06 51 26 61 57">
-<label class="f" for="dt">Direction technique</label><input type="text" id="dt" placeholder="Prénom NOM · téléphone">
-<label class="f" for="reg">Régie lumière</label><input type="text" id="reg" placeholder="Prénom NOM · téléphone">
+<legend>Contacts</legend>
+<label class="f" for="ld">Light design</label><input type="text" id="ld" value="Léo FEVRE · 06 51 26 61 57">
+<label class="f" for="dt">Direction technique</label><input type="text" id="dt">
+<label class="f" for="reg">Régie lumière</label><input type="text" id="reg">
 </fieldset>
 </form>
 </aside>
@@ -115,7 +115,6 @@
 <div class="dlg" id="ldlg" hidden role="dialog" aria-modal="true" aria-labelledby="ltitle">
 <div class="box">
 <h2 id="ltitle">Calques</h2>
-<p>Coche ce qui doit apparaître dans le dossier. Par défaut : lumière, scène, structure, accroches et salle.</p>
 <div class="xl" id="llist"></div>
 <div class="ft"><button class="btn" type="button" id="ldef" style="margin-right:auto">Par défaut</button><button class="btn pri" type="button" id="lok">OK</button></div>
 </div>
@@ -123,7 +122,6 @@
 <div class="dlg" id="xdlg" hidden role="dialog" aria-modal="true" aria-labelledby="xtitle">
 <div class="box">
 <h2 id="xtitle">Pages à exporter</h2>
-<p>Décoche les pages à laisser de côté. La numérotation suit les pages gardées.</p>
 <div class="xl" id="xlist"></div>
 <div class="ft"><button class="btn" type="button" id="xall" style="margin-right:auto">Tout cocher</button><button class="btn" type="button" id="xno">Annuler</button><button class="btn pri" type="button" id="xgo">Exporter</button></div>
 </div>
@@ -133,17 +131,17 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.6.0"></script>
-<script src="plans.js?v=1.6.0"></script>
-<script src="synorack.js?v=1.6.0"></script>
-<script src="mvrgeo.js?v=1.6.0"></script>
+<script src="common.js?v=1.7.0"></script>
+<script src="plans.js?v=1.7.0"></script>
+<script src="synorack.js?v=1.7.0"></script>
+<script src="mvrgeo.js?v=1.7.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
 const M=MIZ,$=id=>document.getElementById(id);
 const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
-const S={id:null,allFx:[],allStructs:[],allSup:[],allObjs:[],objs:[],layers:{},structs:[],supports:[],syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
-const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw','onTop','onFace','onTruss','onLabels'];
+const S={id:null,legEd:{},legExtra:[],stEd:{},stExtra:[],stickers:{},allFx:[],allStructs:[],allSup:[],allObjs:[],objs:[],layers:{},structs:[],supports:[],syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw'];
 const IMG={};let loading=true;
 const val=id=>$(id).value.trim();
 
@@ -241,37 +239,74 @@ function table(c,t,x,y0,cols,rows,maxRows){
       c.fillText(txt,right?xx+w-14-c.measureText(txt).width:xx+14,y+(k===0?9:12));xx+=w})});
   return y0+60+Math.min(rows.length,maxRows)*ROWH;
 }
+/* ---------- légende et structure éditables ---------- */
+function legendRows(){
+  const base=matRows().map(e=>{const k=e.type+'|'+e.mode,ed=S.legEd[k]||{};return {k,model:ed.model??e.type,mode:ed.mode??((e.mode||'')+(e.ch?`/${e.ch}ch`:'')),qty:ed.qty??e.qty,hide:!!ed.hide}});
+  return base.concat(S.legExtra.map((x,i)=>({k:'x'+i,extra:i,model:x.model||'',mode:x.mode||'',qty:+x.qty||0,hide:false})));
+}
+function structRowsEd(){
+  const base=structRows().map(e=>{const k=e.type+'|'+e.len,ed=S.stEd[k]||{};return {k,type:ed.type??e.type,len:ed.len??e.len,qty:ed.qty??e.qty,hide:!!ed.hide}});
+  return base.concat(S.stExtra.map((x,i)=>({k:'x'+i,extra:i,type:x.type||'',len:+x.len||0,qty:+x.qty||0,hide:false})));
+}
+const num2=v=>{const n=parseFloat(String(v).replace(',','.'));return Number.isFinite(n)?n:0};
+function inp(val,label,on,w){const i=document.createElement('input');i.type='text';i.value=val;i.setAttribute('aria-label',label);i.oninput=()=>{on(i.value);draw()};if(w)i.inputMode=w;return i}
+function tgl(row,on){const b=document.createElement('button');b.type='button';b.className='ic';b.textContent=row.extra!==undefined?'✕':(row.hide?'↺':'✕');b.setAttribute('aria-label',row.extra!==undefined?'Supprimer la ligne':(row.hide?'Réafficher':'Masquer'));b.onclick=on;return b}
+function renderLegEd(){
+  const L=$('legEd');L.replaceChildren();
+  legendRows().forEach(r=>{const d=document.createElement('div');d.className='edr leg'+(r.hide?' off':'');
+    const set=(f,v)=>{if(r.extra!==undefined)S.legExtra[r.extra][f]=v;else S.legEd[r.k]={...(S.legEd[r.k]||{}),[f]:v}};
+    d.append(inp(r.model,'Modèle',v=>set('model',v)),inp(r.mode,'Mode',v=>set('mode',v)),tgl(r,()=>{if(r.extra!==undefined)S.legExtra.splice(r.extra,1);else set('hide',!r.hide);renderLegEd();draw()}));L.appendChild(d)});
+}
+function renderStEd(){
+  const L=$('stEd');L.replaceChildren();
+  structRowsEd().forEach(r=>{const d=document.createElement('div');d.className='edr st'+(r.hide?' off':'');
+    const set=(f,v)=>{if(r.extra!==undefined)S.stExtra[r.extra][f]=v;else S.stEd[r.k]={...(S.stEd[r.k]||{}),[f]:v}};
+    d.append(inp(String(r.qty),'Quantité',v=>set('qty',Math.round(num2(v))),'numeric'),inp(r.type,'Modèle',v=>set('type',v)),inp(r.len?String(r.len/1000).replace('.',','):'','Longueur en mètres',v=>set('len',Math.round(num2(v)*1000)),'decimal'),
+      tgl(r,()=>{if(r.extra!==undefined)S.stExtra.splice(r.extra,1);else set('hide',!r.hide);renderStEd();draw()}));L.appendChild(d)});
+}
+$('legchip').addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-legend','1');e.dataTransfer.effectAllowed='copy'});
+$('legAdd').onclick=()=>{S.legExtra.push({model:'',mode:''});renderLegEd();draw()};
+$('stAdd').onclick=()=>{S.stExtra.push({type:'',len:0,qty:1});renderStEd();draw()};
+
 function pageMat(c,t,i,n){
   frame(c,t,'Matériel','Liste du matériel',i,n);
-  const R=matRows(),SR=structRows(),hasS=SR.length>0||S.supports.length>0,gap=80;
+  const R=legendRows().filter(r=>!r.hide),SR=structRowsEd().filter(r=>!r.hide),hasS=SR.length>0||S.supports.length>0,gap=80;
   const wL=hasS?Math.round((AREA.w-gap)*.58):AREA.w,xR=AREA.x+wL+gap,wR=AREA.w-wL-gap,max=PERPAGE-3;
   font(c,900,30);c.fillStyle=t.ink;c.textBaseline='top';
   c.fillText('Machines',AREA.x,AREA.y-6);
-  let y=table(c,t,AREA.x,AREA.y+40,[['Qté',150],['Fixture',Math.round(wL*.55)],['Mode',wL-150-Math.round(wL*.55)]],R.map(e=>[e.qty,e.type,(e.mode||'—')+(e.ch?`/${e.ch}ch`:'')]),max-1);
-  const total=S.fixtures.length,univ=new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size;
-  font(c,900,36);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y+30);const tw=c.measureText(`${total} machines`).width;font(c,600,26);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+30,y+38);
+  let y=table(c,t,AREA.x,AREA.y+40,[['Qté',150],['Modèle',Math.round(wL*.55)],['Mode',wL-150-Math.round(wL*.55)]],R.map(e=>[e.qty,e.model,e.mode||'—']),max-1);
+  const total=R.reduce((a,r)=>a+(+r.qty||0),0),univ=new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size;
+  font(c,900,36);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y+30);const tw=c.measureText(`${total} machines`).width;if(univ){font(c,600,26);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+30,y+38)}
   if(R.length>max-1){font(c,500,22);c.fillStyle=t.mu;c.fillText(`+ ${R.length-(max-1)} autres références`,AREA.x+14,y+84)}
   if(hasS){
     font(c,900,30);c.fillStyle=t.ink;c.fillText('Structure',xR,AREA.y-6);
     const rows=SR.map(e=>[e.qty,e.type,e.len?mtr(e.len):'—',e.len?mtr(e.len*e.qty):'—']);
     y=table(c,t,xR,AREA.y+40,[['Qté',130],['Modèle',wR-130-170-190],['Long.',170,1],['Total',190,1]],rows,max-1);
-    const tot=S.structs.reduce((a,s)=>a+(s.len||0),0);
-    font(c,900,36);c.fillStyle=t.ink;c.fillText(`${S.structs.length} éléments`,xR+14,y+30);const w2=c.measureText(`${S.structs.length} éléments`).width;
+    const cnt=SR.reduce((a,r)=>a+(+r.qty||0),0),tot=SR.reduce((a,r)=>a+(r.len||0)*(+r.qty||0),0);
+    font(c,900,36);c.fillStyle=t.ink;c.fillText(`${cnt} éléments`,xR+14,y+30);const w2=c.measureText(`${cnt} éléments`).width;
     if(tot){font(c,600,26);c.fillStyle=t.mu;c.fillText(`${mtr(tot)} au total`,xR+14+w2+30,y+38)}
     if(S.supports.length){font(c,900,36);c.fillStyle=t.ink;c.fillText(`${S.supports.length} points d’accroche`,xR+14,y+90)}
   }
 }
+
+/* ---------- légende déplaçable sur les pages ---------- */
+function drawSticker(c,t,st){
+  const rows=legendRows().filter(r=>!r.hide&&(r.model||r.mode));if(!rows.length)return null;
+  c.textBaseline='top';let w=0;
+  rows.forEach(r=>{font(c,700,24);const a=c.measureText(r.model).width;font(c,500,22);const b=r.mode?c.measureText(r.mode).width+28:0;w=Math.max(w,a+b)});
+  w=Math.min(1100,w+64);const h=70+rows.length*42;
+  const x=Math.max(0,Math.min(W-w,st.x)),y=Math.max(0,Math.min(H-120-h,st.y));
+  c.fillStyle=t.band;c.fillRect(x,y,w,h);c.fillStyle=t.ac;c.fillRect(x,y,8,h);
+  font(c,700,18);c.fillStyle=t.mu;tracked(c,'LÉGENDE',x+32,y+22,2.6);
+  rows.forEach((r,i)=>{const yy=y+58+i*42;font(c,700,24);c.fillStyle=t.ink;const tx=fit(c,r.model,w-90);c.fillText(tx,x+32,yy);
+    if(r.mode){const mw=c.measureText(tx).width;font(c,500,22);c.fillStyle=t.mu;c.fillText(fit(c,r.mode,w-mw-100),x+32+mw+28,yy+2)}});
+  return {x,y,w,h};
+}
+
 function pages(){
   const t=T(),raw=[];
   if($('onCover').checked)raw.push({key:'cover',name:'Couverture',draw:(c,i,n)=>pageCover(c,t,i,n)});
   if($('onPlans').checked)S.plans.forEach((it,k)=>raw.push({key:'pl'+it.imgId,name:`Plan ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Plan d’implantation',i,n)}));
-  const placed=S.fixtures.filter(f=>Number.isFinite(f.x));
-  if(placed.length){
-    const data=PLANS.prepare(placed,S.dxf,S.structs);data.supports=S.supports.filter(p=>Number.isFinite(p.x));data.objs=S.objs;
-    if($('onTop').checked)raw.push({key:'top',name:'Vue de dessus',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de dessus',i,n);PLANS.topView(c,t,AREA,data,S.dxf,{labels:$('onLabels').checked,dxfFit:false,isOn:l=>layerOn(l,'dxf')})}});
-    if($('onFace').checked)raw.push({key:'face',name:'Vue de face',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de face',i,n);PLANS.faceView(c,t,AREA,data)}});
-    if($('onTruss').checked)data.trusses.forEach(tr=>raw.push({key:'tr'+tr.name,name:tr.name,draw:(c,i,n)=>{frame(c,t,'Implantation par pont',tr.name,i,n);PLANS.trussView(c,t,AREA,data,tr,S.dxf)}}));
-  }
   if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PPER);for(let p=0;p<parts;p++){const rows=F.slice(p*PPER,(p+1)*PPER);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
   if($('onSyno').checked&&S.syno&&S.syno.diagram)raw.push({key:'synopdf',name:'Synoptique réseau',draw:(c,i,n)=>{frame(c,t,'Synoptique','Synoptique réseau',i,n);SYNORACK.pageSyno(c,t,AREA,S.syno)}});
   if($('onSyno').checked&&S.racks.length){for(let k=0;k<S.racks.length;k+=2){const part=S.racks.slice(k,k+2);raw.push({key:'racks'+k,name:'Racks'+(S.racks.length>2?` ${k/2+1}`:''),draw:(c,i,n)=>{frame(c,t,'Racks','Pré-montage racks',i,n);SYNORACK.pageRacks(c,t,AREA,part)}})}}
@@ -288,13 +323,14 @@ function sorted(){
 }
 
 function safeDraw(p,c){
-  try{c.save();p.draw(c);c.restore()}
+  try{c.save();p.draw(c);c.restore();const st=S.stickers[p.key];if(st){c.save();st.box=drawSticker(c,T(),st);c.restore()}}
   catch(e){c.restore();c.setTransform(1,0,0,1,0,0);c.fillStyle='#0B0B0B';c.fillRect(0,0,W,H);c.fillStyle='#D98A1E';c.font='700 40px Inter, Arial';c.textBaseline='top';c.fillText('Cette page n’a pas pu être dessinée : '+String(e&&e.message||e).slice(0,120),MX,MX);console.error(e)}
 }
 // aperçu à mi-résolution et dessiné seulement quand la page est visible (Safari limite la mémoire des canvas)
-const PS=.5;
-function paint(d){const cv=d.querySelector('canvas'),g=cv.getContext('2d');if(!g)return;g.setTransform(PS,0,0,PS,0,0);safeDraw(d._p,g);d._dirty=false}
-const io=new IntersectionObserver(es=>es.forEach(e=>{const d=e.target;d._vis=e.isIntersecting;if(d._vis&&d._dirty&&d._p)paint(d)}),{rootMargin:'800px 0px'});
+const PS=1;
+function paint(d){const cv=d.querySelector('canvas');if(cv.width!==W){cv.width=W;cv.height=H}const g=cv.getContext('2d');if(!g)return;g.setTransform(PS,0,0,PS,0,0);safeDraw(d._p,g);d._dirty=false}
+// pleine qualité pour les pages proches de l'écran ; les autres libèrent leur mémoire (limite de Safari)
+const io=new IntersectionObserver(es=>es.forEach(e=>{const d=e.target,cv=d.querySelector('canvas');d._vis=e.isIntersecting;if(d._vis){if(d._p&&(d._dirty||cv.width!==W))paint(d)}else{cv.width=1;cv.height=1;d._dirty=true}}),{rootMargin:'1200px 0px'});
 let raf=0;
 function draw(){
   save();
@@ -306,10 +342,22 @@ function draw(){
     P.forEach((p,i)=>{
       let d=box.children[i];
       if(!d){d=document.createElement('div');d.className='pg';
-        d.innerHTML=`<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre de la page (ex. : Vue de dessus)"><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="${Math.round(W*PS)}" height="${Math.round(H*PS)}"></canvas></div>`;box.appendChild(d);io.observe(d);
+        d.innerHTML=`<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre"><button type="button" class="btn stk">+ Légende</button><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="${Math.round(W*PS)}" height="${Math.round(H*PS)}"></canvas></div>`;box.appendChild(d);io.observe(d);
         d.querySelector('.tt').addEventListener('input',e=>{e.stopPropagation();const q=pages()[i];if(q&&q.title){q.title.set(e.target.value);draw()}});
         d.querySelector('.ex input').addEventListener('change',e=>{e.stopPropagation();const q=pages()[i];if(q){q.f(!e.target.checked);draw()}});
+        d.querySelector('.stk').onclick=()=>{const q=d._p;if(!q)return;if(S.stickers[q.key])delete S.stickers[q.key];else S.stickers[q.key]={x:W-MX-760,y:MX+170};draw()};
+        const cw=d.querySelector('.cw');
+        cw.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('text/miz-legend')){e.preventDefault();cw.classList.add('over')}});
+        cw.addEventListener('dragleave',()=>cw.classList.remove('over'));
+        cw.addEventListener('drop',e=>{if(![...e.dataTransfer.types].includes('text/miz-legend'))return;e.preventDefault();cw.classList.remove('over');const q=d._p;if(!q)return;
+          const r=cw.getBoundingClientRect(),k=W/r.width;S.stickers[q.key]={x:(e.clientX-r.left)*k-40,y:(e.clientY-r.top)*k-30};draw()});
+        cw.addEventListener('pointerdown',e=>{const q=d._p,st=q&&S.stickers[q.key];if(!st||!st.box)return;const r=cw.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k,b=st.box;
+          if(px<b.x||px>b.x+b.w||py<b.y||py>b.y+b.h)return;e.preventDefault();cw.setPointerCapture(e.pointerId);const ox=px-b.x,oy=py-b.y;cw.style.cursor='grabbing';
+          const mv=ev=>{st.x=(ev.clientX-r.left)*k-ox;st.y=(ev.clientY-r.top)*k-oy;paint(d)};
+          const up=()=>{cw.removeEventListener('pointermove',mv);cw.removeEventListener('pointerup',up);cw.style.cursor='';save()};
+          cw.addEventListener('pointermove',mv);cw.addEventListener('pointerup',up)});
       }
+      d.querySelector('.stk').textContent=S.stickers[p.key]?'− Légende':'+ Légende';
       d.classList.toggle('off',!p.inc);
       d.querySelector('.n').textContent=p.inc?`${String(p.pg).padStart(2,'0')} · ${p.name}`:`— · ${p.name}`;
       const tt=d.querySelector('.tt');tt.hidden=!p.title;if(p.title&&document.activeElement!==tt)tt.value=p.title.get();tt.setAttribute('aria-label',`Titre de la page ${p.name}`);
@@ -420,25 +468,25 @@ function trussType(name,spec,g){
 function layerOn(name,src){const k=src+':'+name;return k in S.layers?!!S.layers[k]:!PLANS.dropLayer(name)}
 function applyLayers(){
   S.fixtures=S.allFx.filter(f=>layerOn(f.layer||'',"mvr"));S.structs=S.allStructs.filter(s=>layerOn(s.layer||'',"mvr"));S.supports=S.allSup.filter(s=>layerOn(s.layer||'',"mvr"));S.objs=S.allObjs.filter(s=>layerOn(s.layer||'',"mvr"));
-  $('layBtn').hidden=!(S.allFx.length||S.allStructs.length||S.allObjs.length||S.dxf);mvrInfo&&S.allFx&&mvrInfo();
+  $('layBtn').hidden=!(S.allFx.length||S.allStructs.length||S.allObjs.length);mvrInfo&&S.allFx&&mvrInfo();
 }
+function openLayersRefresh(){renderLegEd();renderStEd()}
 function openLayers(){
   const L=$('llist');L.replaceChildren();
   const group=(title,src,counts)=>{const names=Object.keys(counts).sort((a,b)=>a.localeCompare(b));if(!names.length)return;
     const h=document.createElement('p');h.style.cssText='font-weight:700;color:var(--ac);padding:10px 8px 2px;margin:0';h.textContent=title;L.appendChild(h);
     names.forEach(nm=>{const lb=document.createElement('label');lb.className='xi';const cb=document.createElement('input');cb.type='checkbox';cb.checked=layerOn(nm,src);
-      cb.onchange=()=>{S.layers[src+':'+nm]=cb.checked;applyLayers();draw()};
+      cb.onchange=()=>{S.layers[src+':'+nm]=cb.checked;applyLayers();openLayersRefresh();draw()};
       const sp=document.createElement('span');sp.textContent=`${nm} · ${counts[nm]}`;lb.append(cb,sp);L.appendChild(lb)})};
   const mc={};[...S.allFx,...S.allStructs,...S.allSup,...S.allObjs].forEach(o=>{const k=o.layer||'';mc[k]=(mc[k]||0)+1});
-  group('Calques du MVR','mvr',mc);
-  if(S.dxf)group('Calques du DXF','dxf',S.dxf.layers);
+  group('','mvr',mc);
   $('ldlg').hidden=false;$('lok').focus();
 }
 function mvrInfo(){
   const b=$('mvrinfo');if(!S.fixtures.length){b.hidden=true;return}
   b.hidden=false;b.replaceChildren();
   const s1=document.createElement('b');s1.textContent=`${S.fixtures.length} machines`;
-  const s2=document.createElement('span');s2.textContent=` · ${new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size} univers · ${S.structs.length} éléments de structure · ${S.supports.length} accroches · ${S.mvrName}`;
+  const s2=document.createElement('span');s2.textContent=` · ${S.structs.length} structures`;
   b.append(s1,s2);
 }
 
@@ -456,10 +504,15 @@ function list(id,arr){
     d.append(im,inp,tools);L.appendChild(d);
   });
 }
-function renderLists(){list('plist',S.plans);list('slist',S.synos)}
+function renderLists(){list('plist',S.plans)}
 const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').trim();
 async function addImgs(arr,files){
-  for(const f of files.filter(f=>f.type&&f.type.startsWith('image/'))){const imgId=await M.saveImage(f);arr.push({img:await M.loadImg(URL.createObjectURL(f)),imgId,label:clean(f.name)})}
+  const exp=[];
+  for(const f of files){
+    if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){M.busy('Lecture du PDF',undefined,f.name);try{(await SYNORACK.pdfImages(f)).forEach((b,i)=>{b.name=`${f.name.replace(/\.pdf$/i,'')} ${i+1}`;exp.push(b)})}catch(e){console.error(e)}M.idle()}
+    else if(f.type&&f.type.startsWith('image/'))exp.push(f);
+  }
+  for(const f of exp){const imgId=await M.saveImage(f);arr.push({img:await M.loadImg(URL.createObjectURL(f)),imgId,label:clean(f.name||'')})}
   renderLists();draw();
 }
 function dropzone(zone,input,fn){
@@ -468,7 +521,6 @@ function dropzone(zone,input,fn){
   zone.ondrop=e=>{e.preventDefault();zone.classList.remove('on');fn([...e.dataTransfer.files])};
 }
 dropzone($('pdrop'),$('pfile2'),fs=>addImgs(S.plans,fs));
-dropzone($('sdrop'),$('sfile'),fs=>addImgs(S.synos,fs));
 dropzone($('cdrop'),$('cfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;if(S.cover)M.del('images',S.cover.imgId).catch(()=>{});const imgId=await M.saveImage(f);S.cover={img:await M.loadImg(URL.createObjectURL(f)),imgId};draw()});
 function info(id,parts){const b=$(id);b.hidden=false;b.replaceChildren();const x=document.createElement('b');x.textContent=parts[0];const s=document.createElement('span');s.textContent=parts[1]||'';b.append(x,s)}
 async function setSyno(blob,name){
@@ -493,10 +545,9 @@ async function setDxf(blob,name){
   }catch(e){S.dxf=null;$('dxfinfo').hidden=false;$('dxfinfo').textContent='DXF illisible : '+(e.message||'erreur')}
   M.idle();
 }
-dropzone($('ddrop'),$('dfile'),async fs=>{const f=fs[0];if(!f)return;if(S.dxfId)M.del('images',S.dxfId).catch(()=>{});S.dxfId=null;try{S.dxfId=await M.saveImage(f)}catch(e){console.warn('DXF non gardé',e)}await setDxf(f,f.name);applyLayers();draw()});
 dropzone($('mdrop'),$('mfile'),async fs=>{const f=fs[0];if(!f)return;
   M.busy('Lecture du MVR',.05,f.name);
-  try{const r=await readMvr(f);S.allFx=r.fixtures;S.allStructs=r.structs;S.allSup=r.supports;S.allObjs=r.objects||[];applyLayers();S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
+  try{const r=await readMvr(f);S.allFx=r.fixtures;S.allStructs=r.structs;S.allSup=r.supports;S.allObjs=r.objects||[];applyLayers();renderLegEd();renderStEd();S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
   catch(e){$('saved').textContent='';$('mvrinfo').hidden=false;$('mvrinfo').textContent='Fichier MVR illisible : '+(e.message||'erreur')}
   M.idle()});
 
@@ -520,7 +571,7 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
+  const o={id:S.id,type:'technique',at:Date.now(),legEd:S.legEd,legExtra:S.legExtra,stEd:S.stEd,stExtra:S.stExtra,stickers:Object.fromEntries(Object.entries(S.stickers).map(([k,v])=>[k,{x:Math.round(v.x),y:Math.round(v.y)}])),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
   const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
   o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
@@ -535,17 +586,16 @@ async function load(){
     const o=id&&await M.get('projets',id);
     if(o&&o.type==='technique'){
       S.id=o.id;FIELDS.forEach(k=>{if(o.v&&typeof o.v[k]==='string')$(k).value=o.v[k]});CHECKS.forEach(k=>{if(o.v&&typeof o.v[k]==='boolean')$(k).checked=o.v[k]});
-      S.skip=o.skip||{};S.allFx=Array.isArray(o.fixtures)?o.fixtures:[];S.allStructs=Array.isArray(o.structs)?o.structs:[];S.allSup=Array.isArray(o.supports)?o.supports:[];S.allObjs=Array.isArray(o.objects)?o.objects:[];S.layers=o.layers&&typeof o.layers==='object'?o.layers:{};applyLayers();S.mvrName=o.mvrName||'';
+      S.skip=o.skip||{};S.legEd=o.legEd||{};S.legExtra=o.legExtra||[];S.stEd=o.stEd||{};S.stExtra=o.stExtra||[];S.stickers=o.stickers||{};S.allFx=Array.isArray(o.fixtures)?o.fixtures:[];S.allStructs=Array.isArray(o.structs)?o.structs:[];S.allSup=Array.isArray(o.supports)?o.supports:[];S.allObjs=Array.isArray(o.objects)?o.objects:[];S.layers=o.layers&&typeof o.layers==='object'?o.layers:{};applyLayers();S.mvrName=o.mvrName||'';
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
       if(o.synoId){const bl=await M.get('images',o.synoId).catch(()=>null);if(bl){S.synoId=o.synoId;await setSyno(bl,o.synoName||'SYNO.pdf')}}
       if(o.rackId){const bl=await M.get('images',o.rackId).catch(()=>null);if(bl){S.rackId=o.rackId;await setRack(bl,o.rackName||'RACK.pdf')}}
-      if(o.dxfId){const bl=await M.get('images',o.dxfId).catch(()=>null);if(bl){S.dxfId=o.dxfId;await setDxf(bl,o.dxfName||'plan.dxf')}}
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
     }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
   }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
-  renderLists();renderLib();applyLayers();mvrInfo();loading=false;draw();M.idle();
+  renderLists();renderLib();applyLayers();mvrInfo();renderLegEd();renderStEd();loading=false;draw();M.idle();
 }
 
 /* ---------- export ---------- */
