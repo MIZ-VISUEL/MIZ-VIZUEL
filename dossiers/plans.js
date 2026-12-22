@@ -57,11 +57,14 @@ const PLANS = (() => {
     const d = new P().parseSync(text);
     const u = d.header && d.header.$INSUNITS;
     const k = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[u] || 0;
-    const out = { blocks: {}, ents: [], scale: k, layers: {} };
+    const out = { blocks: {}, ents: [], scale: k, layers: {}, truncated: false };
+    let budget = 600000; // limite de segments pour rester fluide
     const conv = (e, depth = 0) => {
       // segments en coordonnées DXF (unités du fichier)
       const segs = [];
-      const push = pts => { for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]); };
+      if (budget <= 0) { out.truncated = true; return segs; }
+      const ok = v => v && Number.isFinite(v[0]) && Number.isFinite(v[1]);
+      const push = pts => { for (let i = 1; i < pts.length; i++) if (ok(pts[i - 1]) && ok(pts[i])) { segs.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]); budget--; } };
       if (e.type === 'LINE' && e.vertices) push(e.vertices.map(v => [v.x, v.y]));
       else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.vertices) {
         const pts = e.vertices.map(v => [v.x, v.y]); if (e.shape || e.closed) pts.push(pts[0]); push(pts);
@@ -71,13 +74,13 @@ const PLANS = (() => {
         let a0 = e.startAngle, a1 = e.endAngle; if (a1 < a0) a1 += Math.PI * 2;
         const n = Math.max(4, Math.ceil((a1 - a0) / (Math.PI / 12))), pts = [];
         for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; pts.push([e.center.x + e.radius * Math.cos(t), e.center.y + e.radius * Math.sin(t)]); } push(pts);
-      } else if (e.type === 'INSERT' && depth < 4) {
+      } else if (e.type === 'INSERT' && depth < 4 && e.position) {
         const b = d.blocks && d.blocks[e.name]; if (!b || !b.entities) return segs;
         const sx = e.xScale || 1, sy = e.yScale || 1, r = (e.rotation || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
         const bx = b.position ? b.position.x : 0, by = b.position ? b.position.y : 0;
         for (const be of b.entities) for (const s of conv(be, depth + 1)) {
           const tf = (x, y) => { x = (x - bx) * sx; y = (y - by) * sy; return [x * cs - y * sn + e.position.x, x * sn + y * cs + e.position.y]; };
-          const [a, b2] = [tf(s[0], s[1]), tf(s[2], s[3])]; segs.push([a[0], a[1], b2[0], b2[1]]);
+          const [a, b2] = [tf(s[0], s[1]), tf(s[2], s[3])]; segs.push([a[0], a[1], b2[0], b2[1]]); budget--;
         }
       }
       return segs;
@@ -210,9 +213,14 @@ const PLANS = (() => {
     c.save(); c.beginPath(); c.rect(A.x, A.y, A.w, A.h); c.clip();
     if (dxf) {
       const skip = new Set(data.legend.map(l => l.block).filter(Boolean));
-      c.strokeStyle = t.gr; c.lineWidth = 1.4; c.beginPath();
-      for (const e of dxf.ents) { if (e.block && skip.has(e.block) || opts.isOn && !opts.isOn(e.layer)) continue; for (const s of e.segs) { c.moveTo(V.X(s[0] * dxf.scale), V.Y(s[1] * dxf.scale)); c.lineTo(V.X(s[2] * dxf.scale), V.Y(s[3] * dxf.scale)); } }
-      c.stroke();
+      // le fond DXF est préparé une fois (Path2D) puis réutilisé à chaque dessin
+      const key = Object.keys(dxf.layers).filter(l => !opts.isOn || opts.isOn(l)).join('|') + '#' + [...skip].join('|');
+      if (dxf._key !== key) {
+        const P2 = new Path2D(), k = dxf.scale;
+        for (const e of dxf.ents) { if (e.block && skip.has(e.block) || opts.isOn && !opts.isOn(e.layer)) continue; for (const s of e.segs) { P2.moveTo(s[0] * k, s[1] * k); P2.lineTo(s[2] * k, s[3] * k); } }
+        dxf._path = P2; dxf._key = key;
+      }
+      c.save(); c.transform(V.k, 0, 0, -V.k, V.X(0), V.Y(0)); c.globalAlpha = .55; c.strokeStyle = t.gr; c.lineWidth = 1.2 / V.k; c.stroke(dxf._path); c.restore();
     }
     // structure réelle du MVR, sinon ponts déduits des machines
     if (data.structs.length) drawStructsTop(c, t, V, data.structs);

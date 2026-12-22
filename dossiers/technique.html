@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.4.1">
+<link rel="stylesheet" href="style.css?v=1.4.2">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -133,9 +133,9 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.4.1"></script>
-<script src="plans.js?v=1.4.1"></script>
-<script src="synorack.js?v=1.4.1"></script>
+<script src="common.js?v=1.4.2"></script>
+<script src="plans.js?v=1.4.2"></script>
+<script src="synorack.js?v=1.4.2"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -286,6 +286,10 @@ function sorted(){
   return [...S.fixtures].sort((a,b)=>num(a.fid)-num(b.fid)||(a.univ||99999)-(b.univ||99999)||(a.addr||0)-(b.addr||0)||a.name.localeCompare(b.name));
 }
 
+function safeDraw(p,c){
+  try{c.save();p.draw(c);c.restore()}
+  catch(e){c.restore();c.setTransform(1,0,0,1,0,0);c.fillStyle='#0B0B0B';c.fillRect(0,0,W,H);c.fillStyle='#D98A1E';c.font='700 40px Inter, Arial';c.textBaseline='top';c.fillText('Cette page n’a pas pu être dessinée : '+String(e&&e.message||e).slice(0,120),MX,MX);console.error(e)}
+}
 let raf=0;
 function draw(){
   save();
@@ -305,7 +309,7 @@ function draw(){
       d.querySelector('.n').textContent=p.inc?`${String(p.pg).padStart(2,'0')} · ${p.name}`:`— · ${p.name}`;
       const tt=d.querySelector('.tt');tt.hidden=!p.title;if(p.title&&document.activeElement!==tt)tt.value=p.title.get();tt.setAttribute('aria-label',`Titre de la page ${p.name}`);
       const ex=d.querySelector('.ex input');ex.checked=p.inc;ex.setAttribute('aria-label',`Exporter la page ${p.name}`);
-      const cv=d.querySelector('canvas');cv.setAttribute('aria-label',`Page ${p.name}`);p.draw(cv.getContext('2d'));
+      const cv=d.querySelector('canvas');cv.setAttribute('aria-label',`Page ${p.name}`);safeDraw(p,cv.getContext('2d'));
     });
   });
 }
@@ -453,9 +457,10 @@ async function setRack(blob,name){
 dropzone($('yndrop'),$('ynfile'),async fs=>{const f=fs[0];if(!f)return;if(S.synoId)M.del('images',S.synoId).catch(()=>{});S.synoId=await M.saveImage(f);await setSyno(f,f.name);draw()});
 dropzone($('rkdrop'),$('rkfile'),async fs=>{const f=fs[0];if(!f)return;if(S.rackId)M.del('images',S.rackId).catch(()=>{});S.rackId=await M.saveImage(f);await setRack(f,f.name);draw()});
 async function setDxf(blob,name){
+  $('dxfinfo').hidden=false;$('dxfinfo').textContent='Lecture du DXF…';await new Promise(r=>setTimeout(r,30));
   try{S.dxf=PLANS.parseDxf(await blob.text());S.dxfName=name;
     const n=Object.keys(S.dxf.blocks).length;$('dxfinfo').hidden=false;$('dxfinfo').replaceChildren();
-    const b=document.createElement('b');b.textContent=name;const sp=document.createElement('span');sp.textContent=` · ${Object.keys(S.dxf.layers).length} calques · ${n} blocs`;$('dxfinfo').append(b,sp);
+    const b=document.createElement('b');b.textContent=name;const sp=document.createElement('span');sp.textContent=` · ${Object.keys(S.dxf.layers).length} calques · ${n} blocs${S.dxf.truncated?' · fichier très lourd, allégé':''}`;$('dxfinfo').append(b,sp);
   }catch(e){S.dxf=null;$('dxfinfo').hidden=false;$('dxfinfo').textContent='DXF illisible : '+(e.message||'erreur')}
 }
 dropzone($('ddrop'),$('dfile'),async fs=>{const f=fs[0];if(!f)return;if(S.dxfId)M.del('images',S.dxfId).catch(()=>{});S.dxfId=await M.saveImage(f);await setDxf(f,f.name);applyLayers();draw()});
@@ -516,7 +521,7 @@ function openExport(){
   pages().forEach((p,i)=>{
     const lb=document.createElement('label');lb.className='xi';
     const cb=document.createElement('input');cb.type='checkbox';cb.checked=p.inc;cb.onchange=()=>{pages()[i].f(!cb.checked);count();draw()};
-    const im=document.createElement('canvas');im.width=192;im.height=136;const g=im.getContext('2d');g.scale(192/W,136/H);p.draw(g);
+    const im=document.createElement('canvas');im.width=192;im.height=136;const g=im.getContext('2d');g.scale(192/W,136/H);safeDraw(p,g);
     const tx=document.createElement('span');tx.textContent=p.name+(p.title&&p.title.get().trim()?' — '+p.title.get().trim():'');
     lb.append(cb,im,tx);L.appendChild(lb);
   });
@@ -536,7 +541,7 @@ $('xgo').onclick=()=>{
       const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});
       const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
       const bw=$('thBw').checked;
-      pages().filter(p=>p.inc).forEach((p,i)=>{p.draw(c);if(i)pdf.addPage('a3','landscape');pdf.addImage(cv.toDataURL('image/jpeg',.93),'JPEG',0,0,420,297)});
+      pages().filter(p=>p.inc).forEach((p,i)=>{safeDraw(p,c);if(i)pdf.addPage('a3','landscape');pdf.addImage(cv.toDataURL('image/jpeg',.93),'JPEG',0,0,420,297)});
       M.download(pdf.output('blob'),`MIZ-VISUEL_${M.fileSlug(val('name'))}_DOSSIER-TECHNIQUE_${M.fileSlug(val('version')||'V1')}${bw?'_NB':''}.pdf`);
       $('status').textContent='PDF prêt.';
     }catch(e){$('status').textContent='Export impossible : '+(e&&e.message||'erreur')}
