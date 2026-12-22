@@ -57,7 +57,7 @@ const PLANS = (() => {
     const d = new P().parseSync(text);
     const u = d.header && d.header.$INSUNITS;
     const k = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[u] || 0;
-    const out = { blocks: {}, ents: [], scale: k, kept: new Set(), dropped: new Set() };
+    const out = { blocks: {}, ents: [], scale: k, layers: {} };
     const conv = (e, depth = 0) => {
       // segments en coordonnées DXF (unités du fichier)
       const segs = [];
@@ -75,7 +75,7 @@ const PLANS = (() => {
         const b = d.blocks && d.blocks[e.name]; if (!b || !b.entities) return segs;
         const sx = e.xScale || 1, sy = e.yScale || 1, r = (e.rotation || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
         const bx = b.position ? b.position.x : 0, by = b.position ? b.position.y : 0;
-        for (const be of b.entities) if (!(be.layer && be.layer !== '0' && dropLayer(be.layer))) for (const s of conv(be, depth + 1)) {
+        for (const be of b.entities) for (const s of conv(be, depth + 1)) {
           const tf = (x, y) => { x = (x - bx) * sx; y = (y - by) * sy; return [x * cs - y * sn + e.position.x, x * sn + y * cs + e.position.y]; };
           const [a, b2] = [tf(s[0], s[1]), tf(s[2], s[3])]; segs.push([a[0], a[1], b2[0], b2[1]]);
         }
@@ -90,10 +90,8 @@ const PLANS = (() => {
     }
     for (const e of d.entities || []) {
       const ly = e.layer || '0';
-      if (dropLayer(ly)) { out.dropped.add(ly); continue; }
-      out.kept.add(ly);
       const segs = conv(e);
-      if (segs.length) out.ents.push({ block: e.type === 'INSERT' ? e.name : null, segs });
+      if (segs.length) { out.ents.push({ block: e.type === 'INSERT' ? e.name : null, layer: ly, segs }); out.layers[ly] = (out.layers[ly] || 0) + 1; }
     }
     // unités : si inconnues, on devine (un plan de scène en mètres tient dans quelques dizaines d'unités)
     if (!out.scale) {
@@ -207,13 +205,13 @@ const PLANS = (() => {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     data.F.forEach(f => { minX = Math.min(minX, f.x); maxX = Math.max(maxX, f.x); minY = Math.min(minY, f.y); maxY = Math.max(maxY, f.y); });
     data.structs.forEach(s => { const x1 = s.x + Math.cos(s.a || 0) * s.len, y1 = s.y + Math.sin(s.a || 0) * s.len; minX = Math.min(minX, s.x, x1); maxX = Math.max(maxX, s.x, x1); minY = Math.min(minY, s.y, y1); maxY = Math.max(maxY, s.y, y1); });
-    if (dxf && opts.dxfFit) dxf.ents.forEach(e => e.segs.forEach(s => { const k = dxf.scale; minX = Math.min(minX, s[0] * k, s[2] * k); maxX = Math.max(maxX, s[0] * k, s[2] * k); minY = Math.min(minY, s[1] * k, s[3] * k); maxY = Math.max(maxY, s[1] * k, s[3] * k); }));
+    if (dxf && opts.dxfFit) dxf.ents.filter(e => !opts.isOn || opts.isOn(e.layer)).forEach(e => e.segs.forEach(s => { const k = dxf.scale; minX = Math.min(minX, s[0] * k, s[2] * k); maxX = Math.max(maxX, s[0] * k, s[2] * k); minY = Math.min(minY, s[1] * k, s[3] * k); maxY = Math.max(maxY, s[1] * k, s[3] * k); }));
     const m = 1200; const V = fitBox(minX - m, minY - m, maxX + m, maxY + m, A, 20);
     c.save(); c.beginPath(); c.rect(A.x, A.y, A.w, A.h); c.clip();
     if (dxf) {
       const skip = new Set(data.legend.map(l => l.block).filter(Boolean));
       c.strokeStyle = t.gr; c.lineWidth = 1.4; c.beginPath();
-      for (const e of dxf.ents) { if (e.block && skip.has(e.block)) continue; for (const s of e.segs) { c.moveTo(V.X(s[0] * dxf.scale), V.Y(s[1] * dxf.scale)); c.lineTo(V.X(s[2] * dxf.scale), V.Y(s[3] * dxf.scale)); } }
+      for (const e of dxf.ents) { if (e.block && skip.has(e.block) || opts.isOn && !opts.isOn(e.layer)) continue; for (const s of e.segs) { c.moveTo(V.X(s[0] * dxf.scale), V.Y(s[1] * dxf.scale)); c.lineTo(V.X(s[2] * dxf.scale), V.Y(s[3] * dxf.scale)); } }
       c.stroke();
     }
     // structure réelle du MVR, sinon ponts déduits des machines

@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.4.0">
+<link rel="stylesheet" href="style.css?v=1.4.1">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -61,6 +61,7 @@
 <div class="tog"><label for="onFace">Vue de face</label><input type="checkbox" id="onFace" checked></div>
 <div class="tog"><label for="onTruss">Une page par pont</label><input type="checkbox" id="onTruss" checked></div>
 <div class="tog"><label for="onLabels">ID et adresses sur la vue de dessus</label><input type="checkbox" id="onLabels" checked></div>
+<button class="btn" type="button" id="layBtn" hidden style="width:100%;margin-top:12px">Choisir les calques…</button>
 <label class="drop" id="ddrop">Glisse le DXF de la salle / scène (facultatif)<br>Ses blocs de machines donnent la forme des fixtures<input type="file" id="dfile" accept=".dxf"></label>
 <div class="mvr" id="dxfinfo" hidden></div>
 <p class="note">Le DXF doit être dans le même repère que le MVR (même origine).</p>
@@ -111,6 +112,14 @@
 <section class="prev" id="prev" aria-label="Aperçu des pages"></section>
 </main>
 
+<div class="dlg" id="ldlg" hidden role="dialog" aria-modal="true" aria-labelledby="ltitle">
+<div class="box">
+<h2 id="ltitle">Calques</h2>
+<p>Coche ce qui doit apparaître dans le dossier. Par défaut : lumière, scène, structure, accroches et salle.</p>
+<div class="xl" id="llist"></div>
+<div class="ft"><button class="btn" type="button" id="ldef" style="margin-right:auto">Par défaut</button><button class="btn pri" type="button" id="lok">OK</button></div>
+</div>
+</div>
 <div class="dlg" id="xdlg" hidden role="dialog" aria-modal="true" aria-labelledby="xtitle">
 <div class="box">
 <h2 id="xtitle">Pages à exporter</h2>
@@ -124,15 +133,15 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.4.0"></script>
-<script src="plans.js?v=1.4.0"></script>
-<script src="synorack.js?v=1.4.0"></script>
+<script src="common.js?v=1.4.1"></script>
+<script src="plans.js?v=1.4.1"></script>
+<script src="synorack.js?v=1.4.1"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
 const M=MIZ,$=id=>document.getElementById(id);
 const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
-const S={id:null,structs:[],supports:[],skipped:0,syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const S={id:null,allFx:[],allStructs:[],allSup:[],layers:{},structs:[],supports:[],syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
 const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw','onTop','onFace','onTruss','onLabels'];
 const IMG={};let loading=true;
 const val=id=>$(id).value.trim();
@@ -258,7 +267,7 @@ function pages(){
   const placed=S.fixtures.filter(f=>Number.isFinite(f.x));
   if(placed.length){
     const data=PLANS.prepare(placed,S.dxf,S.structs);data.supports=S.supports.filter(p=>Number.isFinite(p.x));
-    if($('onTop').checked)raw.push({key:'top',name:'Vue de dessus',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de dessus',i,n);PLANS.topView(c,t,AREA,data,S.dxf,{labels:$('onLabels').checked,dxfFit:false})}});
+    if($('onTop').checked)raw.push({key:'top',name:'Vue de dessus',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de dessus',i,n);PLANS.topView(c,t,AREA,data,S.dxf,{labels:$('onLabels').checked,dxfFit:false,isOn:l=>layerOn(l,'dxf')})}});
     if($('onFace').checked)raw.push({key:'face',name:'Vue de face',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de face',i,n);PLANS.faceView(c,t,AREA,data)}});
     if($('onTruss').checked)data.trusses.forEach(tr=>raw.push({key:'tr'+tr.name,name:tr.name,draw:(c,i,n)=>{frame(c,t,'Implantation par pont',tr.name,i,n);PLANS.trussView(c,t,AREA,data,tr,S.dxf)}}));
   }
@@ -342,15 +351,14 @@ async function readMvr(file){
   if(!g)throw new Error('GeneralSceneDescription.xml introuvable');
   const doc=new DOMParser().parseFromString(await g.async('string'),'application/xml');
   const gd={},out=[];
-  let skipped=0;
+  const layerOf=el=>{const l=el.closest('Layer');return l?(l.getAttribute('name')||'Sans nom'):'Sans calque'};
   for(const fx of doc.getElementsByTagName('Fixture')){
-    const lay=fx.closest('Layer');if(lay&&PLANS.dropLayer(lay.getAttribute('name'))){skipped++;continue}
     const spec=txt(fx,'GDTFSpec'),mode=txt(fx,'GDTFMode');
     if(spec&&!(spec in gd))gd[spec]=await readGdtf(zip,spec);
     const g1=gd[spec];
     let univ=0,addr=0;const ad=fx.getElementsByTagName('Address')[0];
     if(ad){const a=ad.textContent.trim();if(a.includes('.')){const [u,d]=a.split('.').map(Number);univ=u;addr=d}else{const n=+a;if(n>0){univ=Math.floor((n-1)/512)+1;addr=(n-1)%512+1}}}
-    out.push({name:fx.getAttribute('name')||'',fid:txt(fx,'FixtureID')||txt(fx,'CustomId')||'',type:prettyType(spec||'—',g1),mode,univ,addr,ch:g1&&g1.modes&&g1.modes[mode]||0,pos:holder(fx),...place(fx)});
+    out.push({name:fx.getAttribute('name')||'',fid:txt(fx,'FixtureID')||txt(fx,'CustomId')||'',type:prettyType(spec||'—',g1),mode,univ,addr,ch:g1&&g1.modes&&g1.modes[mode]||0,pos:holder(fx),layer:layerOf(fx),...place(fx)});
   }
   // structure (Truss) : modèle + longueur + position
   const structs=[];
@@ -359,11 +367,11 @@ async function readMvr(file){
     if(spec&&!(spec in gd))gd[spec]=await readGdtf(zip,spec);
     const g1=spec?gd[spec]:null,name=tr.getAttribute('name')||'',len=trussLen(name,spec,g1);
     const cl=[...tr.children].find(c=>c.tagName==='ChildList');if(!len&&!spec&&cl&&cl.children.length)continue; // simple groupe (« Pont contre »), pas un élément
-    structs.push({name,type:trussType(name,spec,g1),len,...place(tr)});
+    structs.push({name,type:trussType(name,spec,g1),len,layer:layerOf(tr),...place(tr)});
   }
   const supports=[];
-  for(const sp of doc.getElementsByTagName('Support')){const lay=sp.closest('Layer');if(lay&&PLANS.dropLayer(lay.getAttribute('name')))continue;supports.push({name:sp.getAttribute('name')||'Accroche',...place(sp)})}
-  return {fixtures:out,structs,supports,skipped};
+  for(const sp of doc.getElementsByTagName('Support'))supports.push({name:sp.getAttribute('name')||'Accroche',layer:layerOf(sp),...place(sp)});
+  return {fixtures:out,structs,supports};
 }
 function trussLen(name,spec,g){
   if(g&&g.len)return Math.round(g.len*1000);
@@ -378,11 +386,28 @@ function trussType(name,spec,g){
   const base=spec?spec.replace(/\.gdtf$/i,'').split('@').slice(0,2).join(' ').replace(/_/g,' '):name;
   return base.replace(/\s*[-_ ]?\s*L?\d+([.,]\d+)?\s*(m|mm|cm)?\s*$/i,'').replace(/\s+\d+$/,'').trim()||base||'Structure';
 }
+function layerOn(name,src){const k=src+':'+name;return k in S.layers?!!S.layers[k]:!PLANS.dropLayer(name)}
+function applyLayers(){
+  S.fixtures=S.allFx.filter(f=>layerOn(f.layer||'',"mvr"));S.structs=S.allStructs.filter(s=>layerOn(s.layer||'',"mvr"));S.supports=S.allSup.filter(s=>layerOn(s.layer||'',"mvr"));
+  $('layBtn').hidden=!(S.allFx.length||S.allStructs.length||S.dxf);mvrInfo&&S.allFx&&mvrInfo();
+}
+function openLayers(){
+  const L=$('llist');L.replaceChildren();
+  const group=(title,src,counts)=>{const names=Object.keys(counts).sort((a,b)=>a.localeCompare(b));if(!names.length)return;
+    const h=document.createElement('p');h.style.cssText='font-weight:700;color:var(--ac);padding:10px 8px 2px;margin:0';h.textContent=title;L.appendChild(h);
+    names.forEach(nm=>{const lb=document.createElement('label');lb.className='xi';const cb=document.createElement('input');cb.type='checkbox';cb.checked=layerOn(nm,src);
+      cb.onchange=()=>{S.layers[src+':'+nm]=cb.checked;applyLayers();draw()};
+      const sp=document.createElement('span');sp.textContent=`${nm} · ${counts[nm]}`;lb.append(cb,sp);L.appendChild(lb)})};
+  const mc={};[...S.allFx,...S.allStructs,...S.allSup].forEach(o=>{const k=o.layer||'';mc[k]=(mc[k]||0)+1});
+  group('Calques du MVR','mvr',mc);
+  if(S.dxf)group('Calques du DXF','dxf',S.dxf.layers);
+  $('ldlg').hidden=false;$('lok').focus();
+}
 function mvrInfo(){
   const b=$('mvrinfo');if(!S.fixtures.length){b.hidden=true;return}
   b.hidden=false;b.replaceChildren();
   const s1=document.createElement('b');s1.textContent=`${S.fixtures.length} machines`;
-  const s2=document.createElement('span');s2.textContent=` · ${new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size} univers · ${S.structs.length} éléments de structure (${(S.structs.reduce((a,s)=>a+(s.len||0),0)/1000).toFixed(1).replace('.',',')} m) · ${S.supports.length} accroches${S.skipped?` · ${S.skipped} objets hors lumière ignorés`:''} · ${S.mvrName}`;
+  const s2=document.createElement('span');s2.textContent=` · ${new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size} univers · ${S.structs.length} éléments de structure · ${S.supports.length} accroches · ${S.mvrName}`;
   b.append(s1,s2);
 }
 
@@ -430,12 +455,12 @@ dropzone($('rkdrop'),$('rkfile'),async fs=>{const f=fs[0];if(!f)return;if(S.rack
 async function setDxf(blob,name){
   try{S.dxf=PLANS.parseDxf(await blob.text());S.dxfName=name;
     const n=Object.keys(S.dxf.blocks).length;$('dxfinfo').hidden=false;$('dxfinfo').replaceChildren();
-    const b=document.createElement('b');b.textContent=name;const sp=document.createElement('span');sp.textContent=` · ${S.dxf.ents.length} éléments · ${n} blocs · calques gardés : ${[...S.dxf.kept].join(', ')||'—'}${S.dxf.dropped.size?` · ignorés : ${[...S.dxf.dropped].join(', ')}`:''}`;$('dxfinfo').append(b,sp);
+    const b=document.createElement('b');b.textContent=name;const sp=document.createElement('span');sp.textContent=` · ${Object.keys(S.dxf.layers).length} calques · ${n} blocs`;$('dxfinfo').append(b,sp);
   }catch(e){S.dxf=null;$('dxfinfo').hidden=false;$('dxfinfo').textContent='DXF illisible : '+(e.message||'erreur')}
 }
-dropzone($('ddrop'),$('dfile'),async fs=>{const f=fs[0];if(!f)return;if(S.dxfId)M.del('images',S.dxfId).catch(()=>{});S.dxfId=await M.saveImage(f);await setDxf(f,f.name);draw()});
+dropzone($('ddrop'),$('dfile'),async fs=>{const f=fs[0];if(!f)return;if(S.dxfId)M.del('images',S.dxfId).catch(()=>{});S.dxfId=await M.saveImage(f);await setDxf(f,f.name);applyLayers();draw()});
 dropzone($('mdrop'),$('mfile'),async fs=>{const f=fs[0];if(!f)return;
-  try{const r=await readMvr(f);S.fixtures=r.fixtures;S.structs=r.structs;S.supports=r.supports;S.skipped=r.skipped;S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
+  try{const r=await readMvr(f);S.allFx=r.fixtures;S.allStructs=r.structs;S.allSup=r.supports;applyLayers();S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
   catch(e){$('saved').textContent='';$('mvrinfo').hidden=false;$('mvrinfo').textContent='Fichier MVR illisible : '+(e.message||'erreur')}});
 
 /* ---------- prestataires ---------- */
@@ -458,7 +483,7 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,structs:S.structs,supports:S.supports,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
+  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
   const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
   o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
@@ -472,7 +497,7 @@ async function load(){
     const o=id&&await M.get('projets',id);
     if(o&&o.type==='technique'){
       S.id=o.id;FIELDS.forEach(k=>{if(o.v&&typeof o.v[k]==='string')$(k).value=o.v[k]});CHECKS.forEach(k=>{if(o.v&&typeof o.v[k]==='boolean')$(k).checked=o.v[k]});
-      S.skip=o.skip||{};S.fixtures=Array.isArray(o.fixtures)?o.fixtures:[];S.structs=Array.isArray(o.structs)?o.structs:[];S.supports=Array.isArray(o.supports)?o.supports:[];S.mvrName=o.mvrName||'';
+      S.skip=o.skip||{};S.allFx=Array.isArray(o.fixtures)?o.fixtures:[];S.allStructs=Array.isArray(o.structs)?o.structs:[];S.allSup=Array.isArray(o.supports)?o.supports:[];S.layers=o.layers&&typeof o.layers==='object'?o.layers:{};applyLayers();S.mvrName=o.mvrName||'';
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
@@ -482,7 +507,7 @@ async function load(){
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
     }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
   }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
-  renderLists();renderLib();mvrInfo();loading=false;draw();
+  renderLists();renderLib();applyLayers();mvrInfo();loading=false;draw();
 }
 
 /* ---------- export ---------- */
@@ -499,6 +524,8 @@ function openExport(){
 }
 function count(){const n=pages().filter(p=>p.inc).length;$('xgo').textContent=n?`Exporter ${n} page${n>1?'s':''}`:'Aucune page';$('xgo').disabled=!n}
 $('pdf').onclick=openExport;
+$('layBtn').onclick=openLayers;$('lok').onclick=()=>{$('ldlg').hidden=true};$('ldef').onclick=()=>{S.layers={};applyLayers();openLayers();draw()};
+$('ldlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('lok').click()});
 $('xno').onclick=()=>{$('xdlg').hidden=true;$('pdf').focus()};
 $('xall').onclick=()=>{S.skip={};openExport();draw()};
 $('xdlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('xno').click()});
