@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -73,7 +73,16 @@
 </fieldset>
 
 <fieldset>
-<legend>Synoptique</legend>
+<legend>SYNO &amp; RACK (PDF de tes apps)</legend>
+<label class="drop" id="yndrop">PDF de l’app SYNO<br>Schéma + tableau appareils / IP / câbles<input type="file" id="ynfile" accept="application/pdf,.pdf"></label>
+<div class="mvr" id="yninfo" hidden></div>
+<label class="drop" id="rkdrop">PDF de l’app RACK<br>Faces avant / arrière + liste de montage<input type="file" id="rkfile" accept="application/pdf,.pdf"></label>
+<div class="mvr" id="rkinfo" hidden></div>
+<p class="note">Le module trie les pages et garde l’essentiel : 1 page synoptique, 1 page pour 2 racks. Les racks vides sont ignorés.</p>
+</fieldset>
+
+<fieldset>
+<legend>Synoptique (captures)</legend>
 <label class="drop" id="sdrop">Glisse tes synoptiques (réseau, DMX…)<input type="file" id="sfile" accept="image/*" multiple></label>
 <div class="rlist" id="slist"></div>
 </fieldset>
@@ -114,14 +123,16 @@
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
-<script src="common.js?v=1.1.0"></script>
-<script src="plans.js?v=1.1.0"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="common.js?v=1.2.0"></script>
+<script src="plans.js?v=1.2.0"></script>
+<script src="synorack.js?v=1.2.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
 const M=MIZ,$=id=>document.getElementById(id);
 const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
-const S={id:null,dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const S={id:null,syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
 const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw','onTop','onFace','onTruss','onLabels'];
 const IMG={};let loading=true;
 const val=id=>$(id).value.trim();
@@ -231,6 +242,8 @@ function pages(){
     if($('onTruss').checked)data.trusses.forEach(tr=>raw.push({key:'tr'+tr.name,name:tr.name,draw:(c,i,n)=>{frame(c,t,'Implantation par pont',tr.name,i,n);PLANS.trussView(c,t,AREA,data,tr,S.dxf)}}));
   }
   if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PPER);for(let p=0;p<parts;p++){const rows=F.slice(p*PPER,(p+1)*PPER);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
+  if($('onSyno').checked&&S.syno&&S.syno.diagram)raw.push({key:'synopdf',name:'Synoptique réseau',draw:(c,i,n)=>{frame(c,t,'Synoptique','Synoptique réseau',i,n);SYNORACK.pageSyno(c,t,AREA,S.syno)}});
+  if($('onSyno').checked&&S.racks.length){for(let k=0;k<S.racks.length;k+=2){const part=S.racks.slice(k,k+2);raw.push({key:'racks'+k,name:'Racks'+(S.racks.length>2?` ${k/2+1}`:''),draw:(c,i,n)=>{frame(c,t,'Racks','Pré-montage racks',i,n);SYNORACK.pageRacks(c,t,AREA,part)}})}}
   if($('onSyno').checked)S.synos.forEach((it,k)=>raw.push({key:'sy'+it.imgId,name:`Synoptique ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Synoptique',i,n)}));
   if($('onMat').checked&&S.fixtures.length)raw.push({key:'mat',name:'Matériel',draw:(c,i,n)=>pageMat(c,t,i,n)});
   raw.forEach(p=>{p.inc=!S.skip[p.key];p.f=o=>{if(o)S.skip[p.key]=1;else delete S.skip[p.key]}});
@@ -353,6 +366,19 @@ function dropzone(zone,input,fn){
 dropzone($('pdrop'),$('pfile2'),fs=>addImgs(S.plans,fs));
 dropzone($('sdrop'),$('sfile'),fs=>addImgs(S.synos,fs));
 dropzone($('cdrop'),$('cfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;if(S.cover)M.del('images',S.cover.imgId).catch(()=>{});const imgId=await M.saveImage(f);S.cover={img:await M.loadImg(URL.createObjectURL(f)),imgId};draw()});
+function info(id,parts){const b=$(id);b.hidden=false;b.replaceChildren();const x=document.createElement('b');x.textContent=parts[0];const s=document.createElement('span');s.textContent=parts[1]||'';b.append(x,s)}
+async function setSyno(blob,name){
+  info('yninfo',[name,' · lecture…']);
+  try{S.syno=await SYNORACK.readSyno(blob);S.synoName=name;info('yninfo',[name,` · ${S.syno.diagram?'schéma':'pas de schéma'}${S.syno.table?' + tableau':''}`])}
+  catch(e){S.syno=null;info('yninfo',['PDF SYNO illisible',' · '+(e.message||'erreur')])}
+}
+async function setRack(blob,name){
+  info('rkinfo',[name,' · lecture…']);
+  try{S.racks=await SYNORACK.readRack(blob);S.rackName=name;info('rkinfo',[name,` · ${S.racks.length} rack(s) gardé(s) : ${S.racks.map(r=>r.name).join(', ')}`])}
+  catch(e){S.racks=[];info('rkinfo',['PDF RACK illisible',' · '+(e.message||'erreur')])}
+}
+dropzone($('yndrop'),$('ynfile'),async fs=>{const f=fs[0];if(!f)return;if(S.synoId)M.del('images',S.synoId).catch(()=>{});S.synoId=await M.saveImage(f);await setSyno(f,f.name);draw()});
+dropzone($('rkdrop'),$('rkfile'),async fs=>{const f=fs[0];if(!f)return;if(S.rackId)M.del('images',S.rackId).catch(()=>{});S.rackId=await M.saveImage(f);await setRack(f,f.name);draw()});
 async function setDxf(blob,name){
   try{S.dxf=PLANS.parseDxf(await blob.text());S.dxfName=name;
     const n=Object.keys(S.dxf.blocks).length;$('dxfinfo').hidden=false;$('dxfinfo').replaceChildren();
@@ -384,10 +410,10 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName};
+  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
   const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
-  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],o.dxfId?[o.dxfId]:[]);
+  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
   await M.put('projets',o);
 },s=>$('saved').textContent=s);
 function save(){if(!loading)persist()}
@@ -402,6 +428,8 @@ async function load(){
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
+      if(o.synoId){const bl=await M.get('images',o.synoId).catch(()=>null);if(bl){S.synoId=o.synoId;await setSyno(bl,o.synoName||'SYNO.pdf')}}
+      if(o.rackId){const bl=await M.get('images',o.rackId).catch(()=>null);if(bl){S.rackId=o.rackId;await setRack(bl,o.rackName||'RACK.pdf')}}
       if(o.dxfId){const bl=await M.get('images',o.dxfId).catch(()=>null);if(bl){S.dxfId=o.dxfId;await setDxf(bl,o.dxfName||'plan.dxf')}}
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
     }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
