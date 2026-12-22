@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.7.2';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.8.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.7.2">
+<link rel="stylesheet" href="style.css?v=1.8.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -23,6 +23,9 @@
 .edr.off input{opacity:.35}
 .pg .stk{margin-left:auto;min-height:36px;padding:0 12px;font-size:14px}
 .pg .stk+.ex{margin-left:0}
+.pg .pdel{min-height:36px;padding:0 12px;font-size:14px}
+.ritem[draggable=true]{cursor:grab}
+.ritem .nm{font-size:14px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pg .cw.over{outline:2px dashed var(--ac);outline-offset:4px}
 </style>
 </head>
@@ -80,6 +83,7 @@
 <legend>Plans</legend>
 <label class="drop" id="pdrop">Déposer les captures<input type="file" id="pfile2" accept="image/*,application/pdf,.pdf" multiple></label>
 <div class="rlist" id="plist"></div>
+<button type="button" class="btn" id="ppAdd" style="width:100%;margin-top:10px">+ Page vide</button>
 </fieldset>
 
 <fieldset>
@@ -132,16 +136,16 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.7.2"></script>
-<script src="plans.js?v=1.7.2"></script>
-<script src="synorack.js?v=1.7.2"></script>
-<script src="mvrgeo.js?v=1.7.2"></script>
+<script src="common.js?v=1.8.0"></script>
+<script src="plans.js?v=1.8.0"></script>
+<script src="synorack.js?v=1.8.0"></script>
+<script src="mvrgeo.js?v=1.8.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
 const M=MIZ,$=id=>document.getElementById(id);
 const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
-const S={id:null,legEd:{},legExtra:[],stEd:{},stExtra:[],stickers:{},allFx:[],allStructs:[],allSup:[],allObjs:[],objs:[],layers:{},structs:[],supports:[],syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const S={id:null,ppages:[],placed:{},sel:null,legEd:{},legExtra:[],stEd:{},stExtra:[],stickers:{},allFx:[],allStructs:[],allSup:[],allObjs:[],objs:[],layers:{},structs:[],supports:[],syno:null,synoId:null,synoName:'',racks:[],rackId:null,rackName:'',dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
 const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw'];
 const IMG={};let loading=true;
 const val=id=>$(id).value.trim();
@@ -307,7 +311,7 @@ function drawSticker(c,t,st){
 function pages(){
   const t=T(),raw=[];
   if($('onCover').checked)raw.push({key:'cover',name:'Couverture',draw:(c,i,n)=>pageCover(c,t,i,n)});
-  if($('onPlans').checked)S.plans.forEach((it,k)=>raw.push({key:'pl'+it.imgId,name:`Plan ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Plan d’implantation',i,n)}));
+  if($('onPlans').checked)S.ppages.forEach((pp,k)=>raw.push({key:pp.id,del:1,name:`Plan ${k+1}`,title:{get:()=>pp.label||'',set:v=>{pp.label=v}},draw:(c,i,n)=>frame(c,t,'Plan d’implantation',pp.label||'Plan',i,n)}));
   if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PPER);for(let p=0;p<parts;p++){const rows=F.slice(p*PPER,(p+1)*PPER);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
   if($('onSyno').checked&&S.syno&&S.syno.diagram)raw.push({key:'synopdf',name:'Synoptique réseau',draw:(c,i,n)=>{frame(c,t,'Synoptique','Synoptique réseau',i,n);SYNORACK.pageSyno(c,t,AREA,S.syno)}});
   if($('onSyno').checked&&S.racks.length){for(let k=0;k<S.racks.length;k+=2){const part=S.racks.slice(k,k+2);raw.push({key:'racks'+k,name:'Racks'+(S.racks.length>2?` ${k/2+1}`:''),draw:(c,i,n)=>{frame(c,t,'Racks','Pré-montage racks',i,n);SYNORACK.pageRacks(c,t,AREA,part)}})}}
@@ -323,13 +327,18 @@ function sorted(){
   return [...S.fixtures].sort((a,b)=>num(a.fid)-num(b.fid)||(a.univ||99999)-(b.univ||99999)||(a.addr||0)-(b.addr||0)||a.name.localeCompare(b.name));
 }
 
-function safeDraw(p,c){
-  try{c.save();p.draw(c);c.restore();const st=S.stickers[p.key];if(st){c.save();st.box=drawSticker(c,T(),st);c.restore()}}
+function drawPlaced(c,key,ui){
+  const L=S.placed[key];if(!L)return;
+  L.forEach((o,j)=>{const it=S.plans.find(x=>x.imgId===o.imgId);if(!it)return;const h=o.w*it.img.height/it.img.width;o.h=h;c.drawImage(it.img,o.x,o.y,o.w,h);
+    if(ui&&S.sel&&S.sel.key===key&&S.sel.i===j){c.strokeStyle='#D98A1E';c.lineWidth=6;c.strokeRect(o.x,o.y,o.w,h);c.fillStyle='#D98A1E';c.fillRect(o.x+o.w-44,o.y+h-44,44,44)}});
+}
+function safeDraw(p,c,ui){
+  try{c.save();p.draw(c);c.restore();c.save();drawPlaced(c,p.key,ui);c.restore();const st=S.stickers[p.key];if(st){c.save();st.box=drawSticker(c,T(),st);c.restore()}}
   catch(e){c.restore();c.setTransform(1,0,0,1,0,0);c.fillStyle='#0B0B0B';c.fillRect(0,0,W,H);c.fillStyle='#D98A1E';c.font='700 40px Inter, Arial';c.textBaseline='top';c.fillText('Cette page n’a pas pu être dessinée : '+String(e&&e.message||e).slice(0,120),MX,MX);console.error(e)}
 }
 // aperçu à mi-résolution et dessiné seulement quand la page est visible (Safari limite la mémoire des canvas)
 const PS=1;
-function paint(d){const cv=d.querySelector('canvas');if(cv.width!==W){cv.width=W;cv.height=H}const g=cv.getContext('2d');if(!g)return;g.setTransform(PS,0,0,PS,0,0);safeDraw(d._p,g);d._dirty=false}
+function paint(d){const cv=d.querySelector('canvas');if(cv.width!==W){cv.width=W;cv.height=H}const g=cv.getContext('2d');if(!g)return;g.setTransform(PS,0,0,PS,0,0);safeDraw(d._p,g,true);d._dirty=false}
 // pleine qualité pour les pages proches de l'écran ; les autres libèrent leur mémoire (limite de Safari)
 const io=new IntersectionObserver(es=>es.forEach(e=>{const d=e.target,cv=d.querySelector('canvas');d._vis=e.isIntersecting;if(d._vis){if(d._p&&(d._dirty||cv.width!==W))paint(d)}else{cv.width=1;cv.height=1;d._dirty=true}}),{rootMargin:'1200px 0px'});
 let raf=0;
@@ -343,22 +352,25 @@ function draw(){
     P.forEach((p,i)=>{
       let d=box.children[i];
       if(!d){d=document.createElement('div');d.className='pg';
-        d.innerHTML=`<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre"><button type="button" class="btn stk">+ Légende</button><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="${Math.round(W*PS)}" height="${Math.round(H*PS)}"></canvas></div>`;box.appendChild(d);io.observe(d);
+        d.innerHTML=`<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre"><button type="button" class="btn pdel">Supprimer</button><button type="button" class="btn stk">+ Légende</button><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="${Math.round(W*PS)}" height="${Math.round(H*PS)}"></canvas></div>`;box.appendChild(d);io.observe(d);
         d.querySelector('.tt').addEventListener('input',e=>{e.stopPropagation();const q=pages()[i];if(q&&q.title){q.title.set(e.target.value);draw()}});
         d.querySelector('.ex input').addEventListener('change',e=>{e.stopPropagation();const q=pages()[i];if(q){q.f(!e.target.checked);draw()}});
         d.querySelector('.stk').onclick=()=>{const q=d._p;if(!q)return;if(S.stickers[q.key])delete S.stickers[q.key];else S.stickers[q.key]={x:W-MX-760,y:MX+170};draw()};
+        d.querySelector('.pdel').onclick=()=>{const q=d._p;if(!q||!q.del)return;if(!confirm('Supprimer cette page ?'))return;S.ppages=S.ppages.filter(x=>x.id!==q.key);delete S.placed[q.key];delete S.stickers[q.key];S.sel=null;draw()};
         const cw=d.querySelector('.cw');
-        cw.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('text/miz-legend')){e.preventDefault();cw.classList.add('over')}});
+        cw.addEventListener('dragover',e=>{const ty=[...e.dataTransfer.types];if(ty.includes('text/miz-legend')||ty.includes('text/miz-img')){e.preventDefault();cw.classList.add('over')}});
         cw.addEventListener('dragleave',()=>cw.classList.remove('over'));
-        cw.addEventListener('drop',e=>{if(![...e.dataTransfer.types].includes('text/miz-legend'))return;e.preventDefault();cw.classList.remove('over');const q=d._p;if(!q)return;
+        cw.addEventListener('drop',e=>{const id=e.dataTransfer.getData('text/miz-img');if(id){e.preventDefault();cw.classList.remove('over');const q=d._p,it=S.plans.find(x=>x.imgId===id);if(!q||!it)return;
+          const r=cw.getBoundingClientRect(),k=W/r.width,w=AREA.w*.45,h=w*it.img.height/it.img.width;(S.placed[q.key]=S.placed[q.key]||[]).push({imgId:id,x:(e.clientX-r.left)*k-w/2,y:(e.clientY-r.top)*k-h/2,w});S.sel={key:q.key,i:S.placed[q.key].length-1};draw();return}
+          if(![...e.dataTransfer.types].includes('text/miz-legend'))return;e.preventDefault();cw.classList.remove('over');const q=d._p;if(!q)return;
           const r=cw.getBoundingClientRect(),k=W/r.width;S.stickers[q.key]={x:(e.clientX-r.left)*k-40,y:(e.clientY-r.top)*k-30};draw()});
-        cw.addEventListener('pointerdown',e=>{const q=d._p,st=q&&S.stickers[q.key];if(!st||!st.box)return;const r=cw.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k,b=st.box;
-          if(px<b.x||px>b.x+b.w||py<b.y||py>b.y+b.h)return;e.preventDefault();cw.setPointerCapture(e.pointerId);const ox=px-b.x,oy=py-b.y;cw.style.cursor='grabbing';
+        cw.addEventListener('pointerdown',e=>{const q=d._p;if(!q)return;const st=S.stickers[q.key];const r=cw.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k,b=st&&st.box;
+          if(!b||px<b.x||px>b.x+b.w||py<b.y||py>b.y+b.h){placedDown(e,d,cw,q,px,py,r,k);return}e.preventDefault();cw.setPointerCapture(e.pointerId);const ox=px-b.x,oy=py-b.y;cw.style.cursor='grabbing';
           const mv=ev=>{st.x=(ev.clientX-r.left)*k-ox;st.y=(ev.clientY-r.top)*k-oy;paint(d)};
           const up=()=>{cw.removeEventListener('pointermove',mv);cw.removeEventListener('pointerup',up);cw.style.cursor='';save()};
           cw.addEventListener('pointermove',mv);cw.addEventListener('pointerup',up)});
       }
-      d.querySelector('.stk').textContent=S.stickers[p.key]?'− Légende':'+ Légende';
+      d.querySelector('.stk').textContent=S.stickers[p.key]?'− Légende':'+ Légende';d.querySelector('.pdel').hidden=!p.del;
       d.classList.toggle('off',!p.inc);
       d.querySelector('.n').textContent=p.inc?`${String(p.pg).padStart(2,'0')} · ${p.name}`:`— · ${p.name}`;
       const tt=d.querySelector('.tt');tt.hidden=!p.title;if(p.title&&document.activeElement!==tt)tt.value=p.title.get();tt.setAttribute('aria-label',`Titre de la page ${p.name}`);
@@ -505,7 +517,35 @@ function list(id,arr){
     d.append(im,inp,tools);L.appendChild(d);
   });
 }
-function renderLists(){list('plist',S.plans)}
+function placedDown(e,d,cw,q,px,py,r,k){
+  const L=S.placed[q.key]||[];let j=-1;for(let n=L.length-1;n>=0;n--){const o=L[n];if(px>=o.x&&px<=o.x+o.w&&py>=o.y&&py<=o.y+(o.h||0)){j=n;break}}
+  const was=S.sel;S.sel=j<0?null:{key:q.key,i:j};
+  if(was&&(was.key!==q.key))document.querySelectorAll('#prev .pg').forEach(x=>{if(x._p&&x._p.key===was.key)paint(x)});
+  paint(d);if(j<0)return;
+  e.preventDefault();cw.setPointerCapture(e.pointerId);
+  const o=L[j],rs=px>o.x+o.w-60&&py>o.y+o.h-60,ox=px-o.x,oy=py-o.y,ar=o.h/o.w;cw.style.cursor=rs?'nwse-resize':'grabbing';
+  const mv=ev=>{const x=(ev.clientX-r.left)*k,y=(ev.clientY-r.top)*k;if(rs){o.w=Math.max(120,x-o.x);o.h=o.w*ar}else{o.x=x-ox;o.y=y-oy}paint(d)};
+  const up=()=>{cw.removeEventListener('pointermove',mv);cw.removeEventListener('pointerup',up);cw.style.cursor='';save()};
+  cw.addEventListener('pointermove',mv);cw.addEventListener('pointerup',up);
+}
+document.addEventListener('keydown',e=>{if(!S.sel||!['Delete','Backspace'].includes(e.key))return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+  e.preventDefault();const L=S.placed[S.sel.key];if(L)L.splice(S.sel.i,1);S.sel=null;draw()});
+const fitIn=it=>{const ar=it.img.height/it.img.width,w=Math.min(AREA.w,AREA.h/ar);return {imgId:it.imgId,x:AREA.x+(AREA.w-w)/2,y:AREA.y+(AREA.h-w*ar)/2,w}};
+const newPage=(label,it)=>{const id='pp'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.ppages.push({id,label:label||''});if(it)S.placed[id]=[fitIn(it)];return id};
+$('ppAdd').onclick=()=>{newPage('');$('onPlans').checked=true;draw()};
+function renderLists(){
+  const L=$('plist');L.replaceChildren();
+  S.plans.forEach(it=>{
+    const d=document.createElement('div');d.className='ritem';d.draggable=true;d.title='Glisser sur une page';
+    d.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-img',it.imgId);e.dataTransfer.effectAllowed='copy'});
+    const im=document.createElement('img');im.src=it.img.src;im.alt='';
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=it.label||'';
+    const b=document.createElement('button');b.type='button';b.className='ic';b.textContent='✕';b.title='Retirer';b.setAttribute('aria-label','Retirer '+(it.label||'l’image'));
+    b.onclick=()=>{S.plans=S.plans.filter(x=>x!==it);Object.values(S.placed).forEach(a=>{for(let n=a.length-1;n>=0;n--)if(a[n].imgId===it.imgId)a.splice(n,1)});S.sel=null;M.del('images',it.imgId).catch(()=>{});renderLists();draw()};
+    const tl=document.createElement('div');tl.className='tools';tl.appendChild(b);
+    d.append(im,nm,tl);L.appendChild(d);
+  });
+}
 const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').trim();
 async function addImgs(arr,files){
   const exp=[];
@@ -513,7 +553,7 @@ async function addImgs(arr,files){
     if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){M.busy('Lecture du PDF',undefined,f.name);try{(await SYNORACK.pdfImages(f)).forEach((b,i)=>{b.name=`${f.name.replace(/\.pdf$/i,'')} ${i+1}`;exp.push(b)})}catch(e){console.error(e)}M.idle()}
     else if(f.type&&f.type.startsWith('image/'))exp.push(f);
   }
-  for(const f of exp){const imgId=await M.saveImage(f);arr.push({img:await M.loadImg(URL.createObjectURL(f)),imgId,label:clean(f.name||'')})}
+  for(const f of exp){const imgId=await M.saveImage(f);const it={img:await M.loadImg(URL.createObjectURL(f)),imgId,label:clean(f.name||'')};arr.push(it);if(arr===S.plans)newPage(it.label,it)}
   renderLists();draw();
 }
 function dropzone(zone,input,fn){
@@ -572,7 +612,7 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),legEd:S.legEd,legExtra:S.legExtra,stEd:S.stEd,stExtra:S.stExtra,stickers:Object.fromEntries(Object.entries(S.stickers).map(([k,v])=>[k,{x:Math.round(v.x),y:Math.round(v.y)}])),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
+  const o={id:S.id,type:'technique',at:Date.now(),legEd:S.legEd,legExtra:S.legExtra,stEd:S.stEd,stExtra:S.stExtra,ppages:S.ppages,placed:Object.fromEntries(Object.entries(S.placed).map(([k,a])=>[k,a.map(o=>({imgId:o.imgId,x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w)}))])),stickers:Object.fromEntries(Object.entries(S.stickers).map(([k,v])=>[k,{x:Math.round(v.x),y:Math.round(v.y)}])),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
   const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
   o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
@@ -590,6 +630,7 @@ async function load(){
       S.skip=o.skip||{};S.legEd=o.legEd||{};S.legExtra=o.legExtra||[];S.stEd=o.stEd||{};S.stExtra=o.stExtra||[];S.stickers=o.stickers||{};S.allFx=Array.isArray(o.fixtures)?o.fixtures:[];S.allStructs=Array.isArray(o.structs)?o.structs:[];S.allSup=Array.isArray(o.supports)?o.supports:[];S.allObjs=Array.isArray(o.objects)?o.objects:[];S.layers=o.layers&&typeof o.layers==='object'?o.layers:{};applyLayers();S.mvrName=o.mvrName||'';
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
+      if(Array.isArray(o.ppages)){S.ppages=o.ppages;S.placed=o.placed||{}}else{S.plans.forEach(it=>{const id='pl'+it.imgId;S.ppages.push({id,label:it.label||''});S.placed[id]=[fitIn(it)]})}
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
       if(o.synoId){const bl=await M.get('images',o.synoId).catch(()=>null);if(bl){S.synoId=o.synoId;await setSyno(bl,o.synoName||'SYNO.pdf')}}
       if(o.rackId){const bl=await M.get('images',o.rackId).catch(()=>null);if(bl){S.rackId=o.rackId;await setRack(bl,o.rackName||'RACK.pdf')}}
