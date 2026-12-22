@@ -1,8 +1,8 @@
-// MIZ VISUEL — Dossiers · outils communs · v1.0.0
+// MIZ VISUEL — Dossiers · outils communs · v1.0.1
 // Tout est gardé dans le navigateur de chaque personne (IndexedDB) : projets, images, prestataires.
 'use strict';
 const MIZ = (() => {
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
 
   /* ---------- base locale ---------- */
   let dbp = null;

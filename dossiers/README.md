@@ -1,4 +1,4 @@
-# MIZ VISUEL — Dossiers (v1.0.0)
+# MIZ VISUEL — Dossiers (v1.0.1)
 
 Module pour créer les dossiers MIZ VISUEL dans le navigateur, sans installation.
 

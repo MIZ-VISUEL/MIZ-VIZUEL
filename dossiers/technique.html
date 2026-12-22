@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.0.0">
+<link rel="stylesheet" href="style.css?v=1.0.1">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -102,7 +102,7 @@
 
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/jszip.min.js"></script>
-<script src="common.js?v=1.0.0"></script>
+<script src="common.js?v=1.0.1"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -166,15 +166,27 @@ function pageImage(c,t,it,eyebrow,i,n){
   if(!t.bw){c.fillStyle='#000';c.fillRect(AREA.x,AREA.y,AREA.w,AREA.h)}
   contain(c,it.img,AREA.x,AREA.y,AREA.w,AREA.h,false);
 }
-const COLS=[['ID',150],['Nom',380],['Fixture',560],['Mode',330],['Univ.',120],['Adresse',150],['Ch.',100],['Accroche',470]];
 const ROWH=50,PERPAGE=Math.floor((AREA.h-60)/ROWH);
+// patch condensé : 2 colonnes de tableau par page
+const PCOLS=[['ID',110],['Nom',250],['Fixture',320],['Mode · Adresse',300],['Canaux',120]];
+const PROWH=40,PGAP=60,PBLK=(AREA.w-PGAP)/2,PROWS=Math.floor((AREA.h-56)/PROWH),PPER=PROWS*2;
+const ua=f=>f.univ&&f.addr?`${f.univ}.${String(f.addr).padStart(3,'0')}`:'—';
 function pagePatch(c,t,rows,part,parts,i,n){
   frame(c,t,'Patch DMX'+(parts>1?` · ${part}/${parts}`:''),'Patch DMX',i,n);
-  let x=AREA.x;const y0=AREA.y;
-  font(c,700,20);c.fillStyle=t.mu;COLS.forEach(([k,w])=>{tracked(c,k.toUpperCase(),x+14,y0+14,2.6);x+=w});
-  rows.forEach((f,r)=>{const y=y0+60+r*ROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(AREA.x,y,AREA.w,ROWH)}
-    const cells=[f.fid||'—',f.name,f.type,f.mode,f.univ?String(f.univ):'—',f.addr?String(f.addr):'—',f.ch?String(f.ch):'—',f.pos];
-    x=AREA.x;cells.forEach((v,k)=>{const w=COLS[k][1];font(c,k===0||k===4||k===5?800:500,26);c.fillStyle=k===0?t.ac:t.ink;if(k===7||k===3)c.fillStyle=t.mu;c.fillText(fit(c,String(v||''),w-28),x+14,y+12);x+=w})});
+  const y0=AREA.y;
+  for(let b=0;b<2;b++){
+    const bx=AREA.x+b*(PBLK+PGAP),blk=rows.slice(b*PROWS,(b+1)*PROWS);if(!blk.length)break;
+    let x=bx;font(c,700,18);c.fillStyle=t.mu;PCOLS.forEach(([k,w],j)=>{const tw=M.measureTracked(c,k.toUpperCase(),2.4);tracked(c,k.toUpperCase(),j===3||j===4?x+w-14-tw:x+12,y0+14,2.4);x+=w});
+    blk.forEach((f,r)=>{const y=y0+50+r*PROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(bx,y,PBLK,PROWH)}
+      x=bx;const ty=y+9;
+      font(c,800,22);c.fillStyle=t.ac;c.fillText(fit(c,String(f.fid||'—'),PCOLS[0][1]-20),x+12,ty);x+=PCOLS[0][1];
+      font(c,500,22);c.fillStyle=t.ink;c.fillText(fit(c,f.name||'',PCOLS[1][1]-20),x+12,ty);x+=PCOLS[1][1];
+      c.fillText(fit(c,f.type||'',PCOLS[2][1]-20),x+12,ty);x+=PCOLS[2][1];
+      const w=PCOLS[3][1];font(c,800,22);const a=ua(f),aw=c.measureText(a).width;c.fillStyle=t.ink;c.fillText(a,x+w-14-aw,ty);
+      font(c,500,22);c.fillStyle=t.mu;c.fillText(fit(c,f.mode||'',w-aw-40),x+12,ty);x+=w;
+      font(c,600,22);c.fillStyle=t.ink;const ch=f.ch?String(f.ch):'—',cw=c.measureText(ch).width;c.fillText(ch,x+PCOLS[4][1]-14-cw,ty);
+    });
+  }
 }
 function matRows(){
   const m=new Map();
@@ -198,7 +210,7 @@ function pages(){
   const t=T(),raw=[];
   if($('onCover').checked)raw.push({key:'cover',name:'Couverture',draw:(c,i,n)=>pageCover(c,t,i,n)});
   if($('onPlans').checked)S.plans.forEach((it,k)=>raw.push({key:'pl'+it.imgId,name:`Plan ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Plan d’implantation',i,n)}));
-  if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PERPAGE);for(let p=0;p<parts;p++){const rows=F.slice(p*PERPAGE,(p+1)*PERPAGE);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
+  if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PPER);for(let p=0;p<parts;p++){const rows=F.slice(p*PPER,(p+1)*PPER);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
   if($('onSyno').checked)S.synos.forEach((it,k)=>raw.push({key:'sy'+it.imgId,name:`Synoptique ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Synoptique',i,n)}));
   if($('onMat').checked&&S.fixtures.length)raw.push({key:'mat',name:'Matériel',draw:(c,i,n)=>pageMat(c,t,i,n)});
   raw.forEach(p=>{p.inc=!S.skip[p.key];p.f=o=>{if(o)S.skip[p.key]=1;else delete S.skip[p.key]}});
