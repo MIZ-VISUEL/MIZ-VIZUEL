@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIZ VISUEL — Dossier technique</title>
+<link rel="icon" href="../assets/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css?v=1.0.0">
+<style>
+.mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
+.mvr b{color:var(--ink)}
+.mvr span{color:var(--mu)}
+.pg canvas{aspect-ratio:2480/1754}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="./"><img src="img/logo-h.png" alt="MIZ VISUEL — retour aux dossiers"><h1>Dossier technique</h1></a>
+<div class="acts"><span class="st" id="status"></span><span class="st" id="saved"></span><a class="btn" href="./">Mes projets</a><button class="btn pri" id="pdf" type="button">Exporter en PDF</button></div>
+</header>
+
+<main class="gen">
+<aside class="form">
+<form id="f" autocomplete="off">
+<fieldset>
+<legend>Projet</legend>
+<label class="f" for="name">Nom du projet</label><input type="text" id="name" placeholder="Ex. : 14 juillet Hippodrome">
+<label class="f" for="client">Client</label><input type="text" id="client" placeholder="Ex. : Mairie de Chartres">
+<label class="f" for="lieu">Lieu</label><input type="text" id="lieu" placeholder="Ex. : Hippodrome de Chartres">
+<div class="row"><div style="flex:1"><label class="f" for="date">Date</label><input type="text" id="date" placeholder="14.07.2027"></div><div style="width:110px"><label class="f" for="version">Version</label><input type="text" id="version" value="V1"></div></div>
+</fieldset>
+
+<fieldset>
+<legend>Impression</legend>
+<div class="seg" role="radiogroup" aria-label="Couleurs">
+<label><input type="radio" name="theme" id="thColor" value="color" checked><span>Couleur</span></label>
+<label><input type="radio" name="theme" id="thBw" value="bw"><span>Noir et blanc</span></label>
+</div>
+<p class="note">Format A3 paysage.</p>
+</fieldset>
+
+<fieldset>
+<legend>Sections</legend>
+<div class="tog"><label for="onCover">Couverture</label><input type="checkbox" id="onCover" checked></div>
+<div class="tog"><label for="onPlans">Plans d’implantation</label><input type="checkbox" id="onPlans" checked></div>
+<div class="tog"><label for="onPatch">Patch DMX</label><input type="checkbox" id="onPatch" checked></div>
+<div class="tog"><label for="onSyno">Synoptique</label><input type="checkbox" id="onSyno" checked></div>
+<div class="tog"><label for="onMat">Liste du matériel</label><input type="checkbox" id="onMat" checked></div>
+</fieldset>
+
+<fieldset>
+<legend>Fichier MVR</legend>
+<label class="drop" id="mdrop">Glisse ton fichier .mvr (Capture, grandMA3…)<br>ID, fixtures, modes et adresses DMX sont lus tout seuls<input type="file" id="mfile" accept=".mvr,.zip"></label>
+<div class="mvr" id="mvrinfo" hidden></div>
+</fieldset>
+
+<fieldset>
+<legend>Plans d’implantation</legend>
+<label class="drop" id="pdrop">Glisse tes captures de plans (vue de dessus, face, 3D…)<input type="file" id="pfile2" accept="image/*" multiple></label>
+<div class="rlist" id="plist"></div>
+</fieldset>
+
+<fieldset>
+<legend>Synoptique</legend>
+<label class="drop" id="sdrop">Glisse tes synoptiques (réseau, DMX…)<input type="file" id="sfile" accept="image/*" multiple></label>
+<div class="rlist" id="slist"></div>
+</fieldset>
+
+<fieldset>
+<legend>Couverture</legend>
+<label class="drop" id="cdrop">Image de couverture (facultatif)<input type="file" id="cfile" accept="image/*"></label>
+</fieldset>
+
+<fieldset>
+<legend>Prestataire</legend>
+<div class="tog"><label for="prestaOn">Afficher le logo du prestataire</label><input type="checkbox" id="prestaOn" checked></div>
+<div class="lib" id="lib"></div>
+<label class="f" for="pname">Ajouter un prestataire</label>
+<div class="row"><input type="text" id="pname" placeholder="Nom"><label class="btn" for="plogo">Logo…</label><input type="file" id="plogo" accept="image/*" style="display:none"></div>
+</fieldset>
+
+<fieldset style="border:0">
+<legend>Contacts (cartouche et couverture)</legend>
+<label class="f" for="ld">Light designer</label><input type="text" id="ld" value="Léo FEVRE · 06 51 26 61 57">
+<label class="f" for="dt">Direction technique</label><input type="text" id="dt" placeholder="Prénom NOM · téléphone">
+<label class="f" for="reg">Régie lumière</label><input type="text" id="reg" placeholder="Prénom NOM · téléphone">
+</fieldset>
+</form>
+</aside>
+<section class="prev" id="prev" aria-label="Aperçu des pages"></section>
+</main>
+
+<div class="dlg" id="xdlg" hidden role="dialog" aria-modal="true" aria-labelledby="xtitle">
+<div class="box">
+<h2 id="xtitle">Pages à exporter</h2>
+<p>Décoche les pages à laisser de côté. La numérotation suit les pages gardées.</p>
+<div class="xl" id="xlist"></div>
+<div class="ft"><button class="btn" type="button" id="xall" style="margin-right:auto">Tout cocher</button><button class="btn" type="button" id="xno">Annuler</button><button class="btn pri" type="button" id="xgo">Exporter</button></div>
+</div>
+</div>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="common.js?v=1.0.0"></script>
+<script>
+{
+const W=2480,H=1754,MX=110;
+const M=MIZ,$=id=>document.getElementById(id);
+const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
+const S={id:null,fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw'];
+const IMG={};let loading=true;
+const val=id=>$(id).value.trim();
+
+/* ---------- thème ---------- */
+function T(){
+  return $('thBw').checked
+    ?{bg:'#FFFFFF',ink:'#0B0B0B',mu:'#555555',band:'#EFEFEF',alt:'#F4F4F4',ac:'#0B0B0B',gr:'#9A9A9A',h:IMG.hn,v:IMG.vn,s:IMG.sn,bw:true}
+    :{bg:'#0B0B0B',ink:'#F0F0F0',mu:'#8A8A8A',band:'#131314',alt:'#131314',ac:'#D98A1E',gr:'#7A7A7A',h:IMG.h,v:IMG.v,s:IMG.s,bw:false};
+}
+function prestaImg(t){if(!$('prestaOn').checked||!S.presta)return null;return t.bw?(S.presta.dark||(S.presta.dark=M.darken(S.presta.img))):S.presta.img}
+function wm(c,t,x,y,w){if(!t.s)return;c.save();c.globalAlpha=t.bw?.05:.055;c.drawImage(t.s,x,y,w,w*t.s.height/t.s.width);c.restore()}
+
+/* ---------- cadre commun ---------- */
+function frame(c,t,eyebrow,title,i,n){
+  c.fillStyle=t.bg;c.fillRect(0,0,W,H);
+  c.textBaseline='top';
+  dot(c,MX,MX+6,20,t.ac);font(c,700,26);c.fillStyle=t.ac;tracked(c,eyebrow.toUpperCase(),MX+40,MX+2,4.5);
+  font(c,900,64);c.fillStyle=t.ink;c.fillText(fit(c,title.toUpperCase(),1600),MX,MX+44);
+  // cartouche
+  const y=H-120;c.fillStyle=t.band;c.fillRect(0,y,W,120);
+  const cells=[['Projet',val('name')||'—'],['Client',val('client')||'—'],['Lieu',val('lieu')||'—'],['Light design',(val('ld')||'—').split('·')[0].trim()],['Date',val('date')||'—'],['Version',val('version')||'—']];
+  let x=MX;const p=prestaImg(t);
+  contain(c,t.h,x,y+44,240,30,true);x+=300;
+  if(p){contain(c,p,x,y+36,170,46,true);x+=210}
+  const right=W-MX-260,cw=(right-x)/cells.length;
+  cells.forEach(([k,v],j)=>{const cx=x+j*cw;font(c,700,18);c.fillStyle=t.mu;tracked(c,k.toUpperCase(),cx,y+30,2.6);font(c,700,26);c.fillStyle=t.ink;c.fillText(fit(c,v,cw-30),cx,y+60)});
+  font(c,900,44);c.textBaseline='alphabetic';
+  const a=String(i).padStart(2,'0'),b=' / '+String(n).padStart(2,'0');const wa=c.measureText(a).width,wb=c.measureText(b).width;
+  c.fillStyle=t.ink;c.fillText(a,W-MX-wa-wb,y+80);c.fillStyle=t.ac;c.fillText(b,W-MX-wb,y+80);
+  c.textBaseline='top';
+}
+const AREA={x:MX,y:MX+150,w:W-2*MX,h:H-120-MX-150-50};
+
+/* ---------- pages ---------- */
+function pageCover(c,t,i,n){
+  c.fillStyle=t.bg;c.fillRect(0,0,W,H);
+  if(S.cover)M.coverF(c,S.cover.img,1330,0,1150,H);
+  else wm(c,t,1100,-200,1900);
+  poly(c,[[0,0],[1460,0],[1325,H],[0,H]],t.bg);poly(c,[[1460,0],[1500,0],[1365,H],[1325,H]],t.gr);
+  let x=MX;x+=contain(c,t.h,MX,MX+20,560,56,true);
+  const p=prestaImg(t);if(p){const d=M.slant(80);poly(c,[[x+50+d,MX+8],[x+55+d,MX+8],[x+55,MX+88],[x+50,MX+88]],t.gr);contain(c,p,x+100,MX+14,280,66,true)}
+  c.textBaseline='top';dot(c,MX,520,26,t.ac);font(c,700,32);c.fillStyle=t.ac;tracked(c,'DOSSIER TECHNIQUE LUMIÈRE',MX+46,516,5.5);
+  const name=(val('name')||'Nom du projet').toUpperCase();let size=150;font(c,900,size);let L=wrap(c,name,1150);
+  while(L.length>3&&size>80){size-=10;font(c,900,size);L=wrap(c,name,1150)}
+  c.fillStyle=t.ink;L.forEach((l,k)=>tracked(c,l,MX,590+k*size*.95,-size*.03));
+  const rows=[['Client',val('client')],['Lieu',val('lieu')],['Date',val('date')],['Version',val('version')]].filter(r=>r[1]);
+  let y=H-MX-rows.length*66-200;
+  rows.forEach(([k,v])=>{font(c,700,22);c.fillStyle=t.mu;tracked(c,k.toUpperCase(),MX,y+8,3);font(c,700,36);c.fillStyle=t.ink;c.fillText(fit(c,v,900),MX+220,y);y+=66});
+  y+=40;const ct=[['Light design',val('ld')],['Direction technique',val('dt')],['Régie lumière',val('reg')]].filter(r=>r[1]);
+  ct.forEach(([k,v],j)=>{const cx=MX+j*420;font(c,700,20);c.fillStyle=t.ac;tracked(c,k.toUpperCase(),cx,y,2.8);font(c,600,26);c.fillStyle=t.ink;wrap(c,v,390).slice(0,2).forEach((l,q)=>c.fillText(l,cx,y+34+q*34))});
+}
+function pageImage(c,t,it,eyebrow,i,n){
+  frame(c,t,eyebrow,it.label||eyebrow,i,n);
+  if(!t.bw){c.fillStyle='#000';c.fillRect(AREA.x,AREA.y,AREA.w,AREA.h)}
+  contain(c,it.img,AREA.x,AREA.y,AREA.w,AREA.h,false);
+}
+const COLS=[['ID',150],['Nom',380],['Fixture',560],['Mode',330],['Univ.',120],['Adresse',150],['Ch.',100],['Accroche',470]];
+const ROWH=50,PERPAGE=Math.floor((AREA.h-60)/ROWH);
+function pagePatch(c,t,rows,part,parts,i,n){
+  frame(c,t,'Patch DMX'+(parts>1?` · ${part}/${parts}`:''),'Patch DMX',i,n);
+  let x=AREA.x;const y0=AREA.y;
+  font(c,700,20);c.fillStyle=t.mu;COLS.forEach(([k,w])=>{tracked(c,k.toUpperCase(),x+14,y0+14,2.6);x+=w});
+  rows.forEach((f,r)=>{const y=y0+60+r*ROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(AREA.x,y,AREA.w,ROWH)}
+    const cells=[f.fid||'—',f.name,f.type,f.mode,f.univ?String(f.univ):'—',f.addr?String(f.addr):'—',f.ch?String(f.ch):'—',f.pos];
+    x=AREA.x;cells.forEach((v,k)=>{const w=COLS[k][1];font(c,k===0||k===4||k===5?800:500,26);c.fillStyle=k===0?t.ac:t.ink;if(k===7||k===3)c.fillStyle=t.mu;c.fillText(fit(c,String(v||''),w-28),x+14,y+12);x+=w})});
+}
+function matRows(){
+  const m=new Map();
+  S.fixtures.forEach(f=>{const k=f.type+'|'+f.mode;const e=m.get(k)||{type:f.type,mode:f.mode,qty:0,ch:f.ch,u:new Set()};e.qty++;if(f.univ)e.u.add(f.univ);m.set(k,e)});
+  return [...m.values()].sort((a,b)=>b.qty-a.qty);
+}
+function pageMat(c,t,i,n){
+  frame(c,t,'Matériel','Liste du matériel',i,n);
+  const R=matRows(),total=S.fixtures.length,univ=new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size;
+  const cols=[['Qté',180],['Fixture',900],['Mode',600],['Canaux',200],['Univers',380]];
+  let x=AREA.x;const y0=AREA.y;
+  font(c,700,20);c.fillStyle=t.mu;cols.forEach(([k,w])=>{tracked(c,k.toUpperCase(),x+14,y0+14,2.6);x+=w});
+  R.slice(0,PERPAGE-3).forEach((e,r)=>{const y=y0+60+r*ROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(AREA.x,y,AREA.w,ROWH)}
+    const v=[String(e.qty),e.type,e.mode,e.ch?String(e.ch):'—',[...e.u].sort((a,b)=>a-b).join(', ')||'—'];
+    x=AREA.x;v.forEach((s,k)=>{font(c,k===0?900:500,k===0?30:26);c.fillStyle=k===0?t.ac:(k===2||k===4?t.mu:t.ink);c.fillText(fit(c,s,cols[k][1]-28),x+14,y+(k===0?9:12));x+=cols[k][1]})});
+  const y=y0+60+Math.min(R.length,PERPAGE-3)*ROWH+40;
+  font(c,900,40);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y);const tw=c.measureText(`${total} machines`).width;font(c,600,30);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+40,y+6);
+  if(R.length>PERPAGE-3){font(c,500,22);c.fillStyle=t.mu;c.fillText(`+ ${R.length-(PERPAGE-3)} autres références`,AREA.x+14,y+60)}
+}
+function pages(){
+  const t=T(),raw=[];
+  if($('onCover').checked)raw.push({key:'cover',name:'Couverture',draw:(c,i,n)=>pageCover(c,t,i,n)});
+  if($('onPlans').checked)S.plans.forEach((it,k)=>raw.push({key:'pl'+it.imgId,name:`Plan ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Plan d’implantation',i,n)}));
+  if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PERPAGE);for(let p=0;p<parts;p++){const rows=F.slice(p*PERPAGE,(p+1)*PERPAGE);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
+  if($('onSyno').checked)S.synos.forEach((it,k)=>raw.push({key:'sy'+it.imgId,name:`Synoptique ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Synoptique',i,n)}));
+  if($('onMat').checked&&S.fixtures.length)raw.push({key:'mat',name:'Matériel',draw:(c,i,n)=>pageMat(c,t,i,n)});
+  raw.forEach(p=>{p.inc=!S.skip[p.key];p.f=o=>{if(o)S.skip[p.key]=1;else delete S.skip[p.key]}});
+  const n=raw.filter(p=>p.inc).length;let pg=0;
+  raw.forEach(p=>{if(p.inc)pg++;const i=pg;p.pg=p.inc?i:0;const d=p.draw;p.draw=c=>d(c,i,n)});
+  return raw;
+}
+function sorted(){
+  const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:Infinity};
+  return [...S.fixtures].sort((a,b)=>num(a.fid)-num(b.fid)||(a.univ||99999)-(b.univ||99999)||(a.addr||0)-(b.addr||0)||a.name.localeCompare(b.name));
+}
+
+let raf=0;
+function draw(){
+  save();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
+    const P=pages(),box=$('prev');
+    while(box.children.length>P.length)box.lastChild.remove();
+    if(!P.length){box.innerHTML='<p class="note">Active au moins une section.</p>';return}
+    if(box.firstElementChild&&box.firstElementChild.tagName==='P')box.replaceChildren();
+    P.forEach((p,i)=>{
+      let d=box.children[i];
+      if(!d){d=document.createElement('div');d.className='pg';
+        d.innerHTML=`<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre de la page (ex. : Vue de dessus)"><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="${W}" height="${H}"></canvas></div>`;box.appendChild(d);
+        d.querySelector('.tt').addEventListener('input',e=>{e.stopPropagation();const q=pages()[i];if(q&&q.title){q.title.set(e.target.value);draw()}});
+        d.querySelector('.ex input').addEventListener('change',e=>{e.stopPropagation();const q=pages()[i];if(q){q.f(!e.target.checked);draw()}});
+      }
+      d.classList.toggle('off',!p.inc);
+      d.querySelector('.n').textContent=p.inc?`${String(p.pg).padStart(2,'0')} · ${p.name}`:`— · ${p.name}`;
+      const tt=d.querySelector('.tt');tt.hidden=!p.title;if(p.title&&document.activeElement!==tt)tt.value=p.title.get();tt.setAttribute('aria-label',`Titre de la page ${p.name}`);
+      const ex=d.querySelector('.ex input');ex.checked=p.inc;ex.setAttribute('aria-label',`Exporter la page ${p.name}`);
+      const cv=d.querySelector('canvas');cv.setAttribute('aria-label',`Page ${p.name}`);p.draw(cv.getContext('2d'));
+    });
+  });
+}
+
+/* ---------- MVR ---------- */
+const txt=(el,tag)=>{const e=el.getElementsByTagName(tag)[0];return e?e.textContent.trim():''};
+function prettyType(spec,gd){
+  if(gd&&gd.name)return (gd.maker?gd.maker+' ':'')+gd.name;
+  const s=spec.replace(/\.gdtf$/i,'').split('@');return (s.length>1?s[0]+' '+s[1]:s[0]).replace(/_/g,' ');
+}
+async function readGdtf(zip,spec){
+  const f=zip.file(spec)||zip.file(spec+'.gdtf');if(!f)return null;
+  try{const z=await JSZip.loadAsync(await f.async('arraybuffer'));const x=z.file('description.xml');if(!x)return null;
+    const doc=new DOMParser().parseFromString(await x.async('string'),'application/xml');
+    const ft=doc.getElementsByTagName('FixtureType')[0];const modes={};
+    for(const m of doc.getElementsByTagName('DMXMode')){let max=0;for(const ch of m.getElementsByTagName('DMXChannel')){const o=(ch.getAttribute('Offset')||'').split(',').map(Number).filter(n=>n>0);if(o.length)max=Math.max(max,...o)}modes[m.getAttribute('Name')]=max}
+    return {name:ft&&(ft.getAttribute('LongName')||ft.getAttribute('Name')),maker:ft&&ft.getAttribute('Manufacturer'),modes};
+  }catch(e){return null}
+}
+function holder(el){
+  let p=el.parentElement;
+  while(p){const tg=p.tagName;if(['Truss','GroupObject','SceneObject','Support','Projector','Layer'].includes(tg)&&p.getAttribute('name'))return p.getAttribute('name');p=p.parentElement}
+  return '';
+}
+async function readMvr(file){
+  $('saved').textContent='Lecture du MVR…';
+  const zip=await JSZip.loadAsync(file);
+  const g=zip.file('GeneralSceneDescription.xml')||Object.values(zip.files).find(f=>/GeneralSceneDescription\.xml$/i.test(f.name));
+  if(!g)throw new Error('GeneralSceneDescription.xml introuvable');
+  const doc=new DOMParser().parseFromString(await g.async('string'),'application/xml');
+  const gd={},out=[];
+  for(const fx of doc.getElementsByTagName('Fixture')){
+    const spec=txt(fx,'GDTFSpec'),mode=txt(fx,'GDTFMode');
+    if(spec&&!(spec in gd))gd[spec]=await readGdtf(zip,spec);
+    const g1=gd[spec];
+    let univ=0,addr=0;const ad=fx.getElementsByTagName('Address')[0];
+    if(ad){const a=ad.textContent.trim();if(a.includes('.')){const [u,d]=a.split('.').map(Number);univ=u;addr=d}else{const n=+a;if(n>0){univ=Math.floor((n-1)/512)+1;addr=(n-1)%512+1}}}
+    out.push({name:fx.getAttribute('name')||'',fid:txt(fx,'FixtureID')||txt(fx,'CustomId')||'',type:prettyType(spec||'—',g1),mode,univ,addr,ch:g1&&g1.modes&&g1.modes[mode]||0,pos:holder(fx)});
+  }
+  return out;
+}
+function mvrInfo(){
+  const b=$('mvrinfo');if(!S.fixtures.length){b.hidden=true;return}
+  b.hidden=false;b.replaceChildren();
+  const s1=document.createElement('b');s1.textContent=`${S.fixtures.length} machines`;
+  const s2=document.createElement('span');s2.textContent=` · ${new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size} univers · ${S.mvrName}`;
+  b.append(s1,s2);
+}
+
+/* ---------- images ---------- */
+function list(id,arr){
+  const L=$(id);L.replaceChildren();
+  arr.forEach((it,i)=>{
+    const d=document.createElement('div');d.className='ritem';
+    const im=document.createElement('img');im.src=it.img.src;im.alt='';
+    const inp=document.createElement('input');inp.type='text';inp.value=it.label||'';inp.placeholder='Titre';inp.setAttribute('aria-label',`Titre ${i+1}`);inp.oninput=()=>{it.label=inp.value;draw()};
+    const tools=document.createElement('div');tools.className='tools';
+    const mk=(s,l,fn)=>{const b=document.createElement('button');b.type='button';b.className='ic';b.textContent=s;b.title=l;b.setAttribute('aria-label',l);b.onclick=fn;tools.appendChild(b)};
+    mk('↑','Monter',()=>{if(i>0){[arr[i-1],arr[i]]=[arr[i],arr[i-1]];renderLists();draw()}});
+    mk('✕','Retirer',()=>{arr.splice(i,1);M.del('images',it.imgId).catch(()=>{});renderLists();draw()});
+    d.append(im,inp,tools);L.appendChild(d);
+  });
+}
+function renderLists(){list('plist',S.plans);list('slist',S.synos)}
+const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').trim();
+async function addImgs(arr,files){
+  for(const f of files.filter(f=>f.type&&f.type.startsWith('image/'))){const imgId=await M.saveImage(f);arr.push({img:await M.loadImg(URL.createObjectURL(f)),imgId,label:clean(f.name)})}
+  renderLists();draw();
+}
+function dropzone(zone,input,fn){
+  input.onchange=()=>{fn([...input.files]);input.value=''};
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('on')};zone.ondragleave=()=>zone.classList.remove('on');
+  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('on');fn([...e.dataTransfer.files])};
+}
+dropzone($('pdrop'),$('pfile2'),fs=>addImgs(S.plans,fs));
+dropzone($('sdrop'),$('sfile'),fs=>addImgs(S.synos,fs));
+dropzone($('cdrop'),$('cfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;if(S.cover)M.del('images',S.cover.imgId).catch(()=>{});const imgId=await M.saveImage(f);S.cover={img:await M.loadImg(URL.createObjectURL(f)),imgId};draw()});
+dropzone($('mdrop'),$('mfile'),async fs=>{const f=fs[0];if(!f)return;
+  try{S.fixtures=await readMvr(f);S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
+  catch(e){$('saved').textContent='';$('mvrinfo').hidden=false;$('mvrinfo').textContent='Fichier MVR illisible : '+(e.message||'erreur')}});
+
+/* ---------- prestataires ---------- */
+function renderLib(){
+  const L=$('lib');L.replaceChildren();
+  S.lib.forEach(it=>{
+    const d=document.createElement('div');d.className='pr'+(S.presta===it?' sel':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',`Choisir ${it.name}`);
+    const im=document.createElement('img');im.src=it.img.src;im.alt='';const sp=document.createElement('span');sp.textContent=it.name;
+    const pick=()=>{S.presta=it;$('prestaOn').checked=true;renderLib();draw()};d.onclick=pick;d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};
+    d.append(im,sp);L.appendChild(d);
+  });
+}
+$('plogo').onchange=async()=>{
+  const f=$('plogo').files[0];$('plogo').value='';if(!f)return;
+  const name=val('pname')||clean(f.name);const blob=await M.cleanLogo(f);const image=await M.saveImage(blob);
+  const it={id:M.uid(),name,image,at:Date.now()};await M.put('prestas',it);it.img=await M.loadImg(URL.createObjectURL(blob));
+  S.lib.push(it);S.presta=it;$('pname').value='';renderLib();draw();
+};
+
+/* ---------- sauvegarde ---------- */
+const persist=M.autosaver(async()=>{
+  if(!S.id)return;
+  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,mvrName:S.mvrName};
+  FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
+  const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
+  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[]);
+  await M.put('projets',o);
+},s=>$('saved').textContent=s);
+function save(){if(!loading)persist()}
+async function load(){
+  const id=new URLSearchParams(location.search).get('id');
+  try{
+    for(const p of await M.prestas()){const img=await M.loadStored(p.image).catch(()=>null);if(img)S.lib.push(Object.assign(p,{img}))}
+    const o=id&&await M.get('projets',id);
+    if(o&&o.type==='technique'){
+      S.id=o.id;FIELDS.forEach(k=>{if(o.v&&typeof o.v[k]==='string')$(k).value=o.v[k]});CHECKS.forEach(k=>{if(o.v&&typeof o.v[k]==='boolean')$(k).checked=o.v[k]});
+      S.skip=o.skip||{};S.fixtures=Array.isArray(o.fixtures)?o.fixtures:[];S.mvrName=o.mvrName||'';
+      const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
+      S.plans=await ld(o.plans);S.synos=await ld(o.synos);
+      if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
+      S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
+    }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
+  }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
+  renderLists();renderLib();mvrInfo();loading=false;draw();
+}
+
+/* ---------- export ---------- */
+function openExport(){
+  const L=$('xlist');L.replaceChildren();
+  pages().forEach((p,i)=>{
+    const lb=document.createElement('label');lb.className='xi';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=p.inc;cb.onchange=()=>{pages()[i].f(!cb.checked);count();draw()};
+    const im=document.createElement('canvas');im.width=192;im.height=136;const g=im.getContext('2d');g.scale(192/W,136/H);p.draw(g);
+    const tx=document.createElement('span');tx.textContent=p.name+(p.title&&p.title.get().trim()?' — '+p.title.get().trim():'');
+    lb.append(cb,im,tx);L.appendChild(lb);
+  });
+  count();$('xdlg').hidden=false;$('xgo').focus();
+}
+function count(){const n=pages().filter(p=>p.inc).length;$('xgo').textContent=n?`Exporter ${n} page${n>1?'s':''}`:'Aucune page';$('xgo').disabled=!n}
+$('pdf').onclick=openExport;
+$('xno').onclick=()=>{$('xdlg').hidden=true;$('pdf').focus()};
+$('xall').onclick=()=>{S.skip={};openExport();draw()};
+$('xdlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('xno').click()});
+$('xgo').onclick=()=>{
+  $('xdlg').hidden=true;const b=$('pdf');b.disabled=true;$('status').textContent='Création du PDF…';
+  setTimeout(()=>{
+    try{
+      const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+      const bw=$('thBw').checked;
+      pages().filter(p=>p.inc).forEach((p,i)=>{p.draw(c);if(i)pdf.addPage('a3','landscape');pdf.addImage(cv.toDataURL('image/jpeg',.93),'JPEG',0,0,420,297)});
+      M.download(pdf.output('blob'),`MIZ-VISUEL_${M.fileSlug(val('name'))}_DOSSIER-TECHNIQUE_${M.fileSlug(val('version')||'V1')}${bw?'_NB':''}.pdf`);
+      $('status').textContent='PDF prêt.';
+    }catch(e){$('status').textContent='Export impossible : '+(e&&e.message||'erreur')}
+    finally{b.disabled=false}
+  },30);
+};
+
+$('f').addEventListener('input',draw);$('f').addEventListener('change',draw);$('f').addEventListener('submit',e=>e.preventDefault());
+Promise.all([['h','img/logo-h.png'],['v','img/logo-v.png'],['s','img/symbole.png'],['hn','img/logo-h-noir.png'],['vn','img/logo-v-noir.png'],['sn','img/symbole-noir.png']].map(([k,s])=>M.loadImg(s).then(i=>IMG[k]=i).catch(()=>{})))
+  .then(()=>document.fonts.load('900 64px Inter').catch(()=>{})).then(load);
+}
+</script>
+</body>
+</html>

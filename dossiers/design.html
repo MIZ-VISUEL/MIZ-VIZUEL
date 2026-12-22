@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIZ VISUEL — Dossier design</title>
+<link rel="icon" href="../assets/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css?v=1.0.0">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="./"><img src="img/logo-h.png" alt="MIZ VISUEL — retour aux dossiers"><h1>Dossier design</h1></a>
+<div class="acts"><span class="st" id="status"></span><span class="st" id="saved"></span><a class="btn" href="./">Mes projets</a><button class="btn pri" id="pdf" type="button">Exporter en PDF</button></div>
+</header>
+
+<main class="gen">
+<aside class="form">
+<form id="f" autocomplete="off">
+<fieldset>
+<legend>Projet</legend>
+<label class="f" for="name">Nom du projet</label>
+<input type="text" id="name" placeholder="Se remplit avec le nom de tes rendus">
+<label class="f" for="client">Client</label>
+<input type="text" id="client" placeholder="Ex. : Mairie de Chartres">
+<label class="f" for="date">Date</label>
+<input type="text" id="date" placeholder="Ex. : 14 juillet 2027">
+<label class="f" for="eyebrow">Sous-titre</label>
+<input type="text" id="eyebrow" value="Scénographie lumière">
+</fieldset>
+
+<fieldset>
+<legend>Rendus</legend>
+<label class="drop" id="rdrop">Glisse tes rendus ici ou clique pour les choisir<br>JPG ou PNG · l’étoile choisit la couverture<input type="file" id="rfile" accept="image/*" multiple></label>
+<div class="rlist" id="rlist"></div>
+<p class="note">Cadrage : fais glisser chaque image dans l’aperçu, + et − pour zoomer.</p>
+</fieldset>
+
+<fieldset>
+<legend>Page scène</legend>
+<div class="tog"><label for="sceneOn">Afficher la vue structure</label><input type="checkbox" id="sceneOn" checked></div>
+<label class="drop" id="sdrop">Rendu structure · lumière d’ambiance<input type="file" id="sfile" accept="image/*"></label>
+</fieldset>
+
+<fieldset>
+<legend>Prestataire</legend>
+<div class="tog"><label for="prestaOn">Afficher le logo du prestataire</label><input type="checkbox" id="prestaOn" checked></div>
+<div class="lib" id="lib"></div>
+<label class="f" for="pname">Ajouter un prestataire</label>
+<div class="row"><input type="text" id="pname" placeholder="Nom"><label class="btn" for="pfile">Logo…</label><input type="file" id="pfile" accept="image/*" style="display:none"></div>
+<p class="note" id="libnote">Un logo blanc ou noir sur fond uni est détouré tout seul.</p>
+</fieldset>
+
+<fieldset style="border:0">
+<legend>Contact (page de fin)</legend>
+<label class="f" for="cname">Nom</label><input type="text" id="cname" value="Léo FEVRE">
+<label class="f" for="crole">Fonction</label><input type="text" id="crole" value="Light designer · MIZ VISUEL">
+<label class="f" for="cphone">Téléphone</label><input type="text" id="cphone" value="06 51 26 61 57">
+<label class="f" for="cmail">E-mail</label><input type="text" id="cmail" value="leo@mizvisuel.com">
+</fieldset>
+</form>
+</aside>
+<section class="prev" id="prev" aria-label="Aperçu des pages"></section>
+</main>
+
+<div class="dlg" id="xdlg" hidden role="dialog" aria-modal="true" aria-labelledby="xtitle">
+<div class="box">
+<h2 id="xtitle">Pages à exporter</h2>
+<p>Décoche les pages à laisser de côté. La numérotation suit les pages gardées.</p>
+<div class="xl" id="xlist"></div>
+<div class="ft"><button class="btn" type="button" id="xall" style="margin-right:auto">Tout cocher</button><button class="btn" type="button" id="xno">Annuler</button><button class="btn pri" type="button" id="xgo">Exporter</button></div>
+</div>
+</div>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="common.js?v=1.0.0"></script>
+<script>
+{
+const W=1920,H=1080,AC='#D98A1E',BG='#0B0B0B',INK='#F0F0F0',GR='#7A7A7A',MU='#8A8A8A';
+const M=MIZ,$=id=>document.getElementById(id);
+const C0=()=>({x:.5,y:.5,z:1});
+const S={id:null,renders:[],cover:0,crop:C0(),scene:null,skipCover:false,skipEnd:false,presta:null,lib:[]};
+const FIELDS=['name','client','date','eyebrow','cname','crole','cphone','cmail'],CHECKS=['sceneOn','prestaOn'];
+const IMG={};
+let loading=true;
+
+/* ---------- dessin ---------- */
+const {coverF,contain,poly,tracked,measureTracked,font,wrap,dot}=M;
+const val=id=>$(id).value.trim();
+const prestaImg=()=>$('prestaOn').checked&&S.presta?S.presta.img:null;
+function skewBar(c,x,y,h){const d=M.slant(h);poly(c,[[x+d,y],[x+d+4,y],[x+4,y+h],[x,y+h]],GR)}
+function wm(c,x,y,w){if(!IMG.s)return;c.save();c.globalAlpha=.055;c.drawImage(IMG.s,x,y,w,w*IMG.s.height/IMG.s.width);c.restore()}
+function pageCover(c){
+  c.fillStyle=BG;c.fillRect(0,0,W,H);
+  const r=S.renders[S.cover]||S.renders[0];
+  if(r)coverF(c,r.img,760,0,1160,H,S.crop.x,S.crop.y,S.crop.z);
+  poly(c,[[0,0],[1060,0],[927,H],[0,H]],BG);poly(c,[[1060,0],[1092,0],[959,H],[927,H]],GR);
+  wm(c,-260,430,1100);
+  let x=128;x+=contain(c,IMG.h,128,114,440,44,true);
+  const p=prestaImg();if(p){skewBar(c,x+36,104,64);contain(c,p,x+76,110,220,52,true)}
+  dot(c,128,382,18,AC);font(c,700,24);c.fillStyle=AC;c.textBaseline='top';tracked(c,val('eyebrow').toUpperCase(),168,380,4.3);
+  const name=(val('name')||'Nom du projet').toUpperCase();
+  let size=120;font(c,900,size);let lines=wrap(c,name,800);
+  while(lines.length>3&&size>64){size-=8;font(c,900,size);lines=wrap(c,name,800)}
+  c.fillStyle=INK;lines.forEach((l,i)=>tracked(c,l,128,440+i*size*.95,-size*.03));
+  const cd=[val('client'),val('date')].filter(Boolean).join('  ·  ');
+  if(cd){font(c,600,24);c.fillStyle=MU;tracked(c,cd.toUpperCase(),128,880,2.9)}
+}
+function chip(c,num,label){
+  font(c,700,24);const t=label.toUpperCase();
+  const w1=num?measureTracked(c,num,4.3):0,w2=measureTracked(c,t,4.3);
+  c.fillStyle=BG;c.fillRect(128,96,28+18+20+(num?w1+22:0)+w2+28,70);
+  dot(c,156,122,18,AC);c.textBaseline='top';let x=194;
+  if(num){c.fillStyle=AC;tracked(c,num,x,119,4.3);x+=w1+22}
+  c.fillStyle=INK;tracked(c,t,x,119,4.3);
+}
+function footer(c,i,n){
+  contain(c,IMG.h,128,H-96,250,24,true);
+  font(c,800,24);c.textBaseline='alphabetic';
+  const a=String(i).padStart(2,'0')+' ',s='/',b=' '+String(n).padStart(2,'0');
+  const wa=c.measureText(a).width,ws=c.measureText(s).width,wb=c.measureText(b).width,x=1792-wa-ws-wb;
+  c.fillStyle=INK;c.fillText(a,x,H-52);c.fillStyle=AC;c.fillText(s,x+wa,H-52);c.fillStyle=INK;c.fillText(b,x+wa+ws,H-52);
+}
+function pageRender(c,img,num,label,i,n,cr){
+  cr=cr||C0();c.fillStyle=BG;c.fillRect(0,0,W,H);coverF(c,img,0,0,W,H,cr.x,cr.y,cr.z);
+  if(label||num)chip(c,num,label||'');footer(c,i,n);
+}
+function pageEnd(c){
+  c.fillStyle=BG;c.fillRect(0,0,W,H);wm(c,900,-120,1500);
+  poly(c,[[1500,0],[1524,0],[1391,H],[1367,H]],GR);poly(c,[[1560,0],[1572,0],[1439,H],[1427,H]],AC);
+  font(c,900,200);c.fillStyle=INK;c.textBaseline='top';tracked(c,'MERCI.',128,300,-6);
+  let x=128+contain(c,IMG.v,128,718,220,146,true)+40;
+  const p=prestaImg();if(p){skewBar(c,x,736,110);x+=44;x+=contain(c,p,x,765,220,52,true)+40}
+  x+=40;c.textBaseline='top';
+  font(c,800,36);c.fillStyle=INK;c.fillText(val('cname'),x,724);
+  font(c,600,24);c.fillStyle=AC;tracked(c,val('crole').toUpperCase(),x,780,2.9);
+  font(c,500,28);c.fillStyle=MU;c.fillText([val('cphone'),val('cmail')].filter(Boolean).join('  ·  '),x,826);
+  font(c,500,20);c.fillStyle='#5E5E5E';
+  const legal='Les propositions et tous les concepts, idées et informations contenus dans ce document sont confidentiels et sont protégés par les dispositions L112-1 et L112-2 du CPI. L’utilisation sans autorisation préalable de la société MIZ VISUEL constitue une infraction pénale. Ils ne peuvent être utilisés sous toute forme ou par quelque moyen, en tout ou partie, sans l’autorisation écrite de la société MIZ VISUEL.';
+  wrap(c,legal,1180).forEach((l,i)=>c.fillText(l,128,930+i*28));
+}
+
+/* ---------- pages ---------- */
+const sceneOn=()=>$('sceneOn').checked&&S.scene;
+function pages(){
+  const cr=S.renders[S.cover]||S.renders[0];
+  const raw=[{name:'Couverture',f:o=>S.skipCover=o,inc:!S.skipCover,draw:c=>pageCover(c),tg:cr&&{o:S.crop,img:cr.img,x0:760,fw:1160,reset:()=>S.crop=C0()}}];
+  S.renders.forEach((r,k)=>{r.crop=r.crop||C0();raw.push({name:`Rendu ${k+1}`,f:o=>r.skip=o,inc:!r.skip,photo:r,title:{get:()=>r.label,set:v=>{r.label=v;renderList()}},tg:{o:r.crop,img:r.img,x0:0,fw:W,reset:()=>r.crop=C0()}})});
+  if(sceneOn()){const s=S.scene;s.crop=s.crop||C0();s.label=s.label??'La scène';raw.push({name:'Scène',f:o=>s.skip=o,inc:!s.skip,photo:s,title:{get:()=>s.label,set:v=>{s.label=v}},tg:{o:s.crop,img:s.img,x0:0,fw:W,reset:()=>s.crop=C0()}})}
+  raw.push({name:'Fin',f:o=>S.skipEnd=o,inc:!S.skipEnd,draw:c=>pageEnd(c)});
+  const n=raw.filter(p=>p.inc).length;let pg=0,num=0;
+  raw.forEach(p=>{if(p.inc)pg++;const i=pg;
+    if(p.photo){if(p.inc)num++;const nn=String(num).padStart(2,'0'),r=p.photo;p.draw=c=>pageRender(c,r.img,p.inc?nn:'',p.title.get().trim(),i,n,r.crop)}
+    p.pg=p.inc?i:0});
+  return raw;
+}
+let raf=0;
+function draw(){
+  save();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
+    const P=pages(),box=$('prev');
+    while(box.children.length>P.length)box.lastChild.remove();
+    P.forEach((p,i)=>{
+      let d=box.children[i];
+      if(!d){d=document.createElement('div');d.className='pg';
+        d.innerHTML='<div class="hd"><span class="n"></span><input type="text" class="tt" placeholder="Titre de la page (ex. : Vue face)"><label class="ex"><input type="checkbox"> Exporter</label></div><div class="cw"><canvas width="1920" height="1080"></canvas></div>';box.appendChild(d);
+        const z=document.createElement('div');z.className='zm';[['−','Dézoomer',1/1.15],['+','Zoomer',1.15],['⟲','Recentrer',0]].forEach(([s,l,f])=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.title=l;b.setAttribute('aria-label',l+' la photo');b.onclick=()=>zoomBy(i,f);z.appendChild(b)});d.querySelector('.cw').appendChild(z);
+        d.querySelector('.tt').addEventListener('input',e=>{e.stopPropagation();const q=pages()[i];if(q&&q.title){q.title.set(e.target.value);draw()}});
+        d.querySelector('.ex input').addEventListener('change',e=>{e.stopPropagation();const q=pages()[i];if(q){q.f(!e.target.checked);draw()}});
+      }
+      d.querySelector('.zm').hidden=!p.tg;d.classList.toggle('crop',!!p.tg);d.classList.toggle('off',!p.inc);
+      d.querySelector('.n').textContent=p.inc?`${String(p.pg).padStart(2,'0')} · ${p.name}`:`— · ${p.name}`;
+      const tt=d.querySelector('.tt');tt.hidden=!p.title;tt.setAttribute('aria-label',`Titre de la page ${p.name}`);
+      if(p.title&&document.activeElement!==tt)tt.value=p.title.get();
+      const ex=d.querySelector('.ex input');ex.checked=p.inc;ex.setAttribute('aria-label',`Exporter la page ${p.name}`);
+      const cv=d.querySelector('canvas');cv.setAttribute('aria-label',`Page ${p.name}`);
+      p.draw(cv.getContext('2d'));
+    });
+  });
+}
+
+/* ---------- cadrage ---------- */
+function zoomBy(i,f){const tg=(pages()[i]||{}).tg;if(!tg)return;if(!f)tg.reset();else tg.o.z=Math.min(3,Math.max(1,tg.o.z*f));draw()}
+{
+  const box=$('prev');let drag=null;
+  const hit=e=>{if(e.target.tagName!=='CANVAS')return null;const i=[...box.children].indexOf(e.target.closest('.pg'));const tg=(pages()[i]||{}).tg;return tg?{cv:e.target,tg}:null};
+  box.addEventListener('pointerdown',e=>{const h=hit(e);if(!h)return;const {cv,tg}=h,r=cv.getBoundingClientRect(),k=W/r.width;if((e.clientX-r.left)*k<tg.x0)return;
+    const s=Math.max(tg.fw/tg.img.width,H/tg.img.height)*tg.o.z;drag={o:tg.o,x:e.clientX,y:e.clientY,cx:tg.o.x,cy:tg.o.y,k,ox:tg.img.width*s-tg.fw,oy:tg.img.height*s-H,cv};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+  box.addEventListener('pointermove',e=>{if(!drag)return;const o=drag.o;
+    o.x=drag.ox>0?Math.min(1,Math.max(0,drag.cx-(e.clientX-drag.x)*drag.k/drag.ox)):.5;
+    o.y=drag.oy>0?Math.min(1,Math.max(0,drag.cy-(e.clientY-drag.y)*drag.k/drag.oy)):.5;draw()});
+  const end=()=>{if(!drag)return;drag.cv.style.cursor='';drag=null};
+  box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+}
+
+/* ---------- rendus ---------- */
+function renderList(){
+  const L=$('rlist');L.replaceChildren();
+  S.renders.forEach((r,i)=>{
+    const d=document.createElement('div');d.className='ritem';
+    const im=document.createElement('img');im.src=r.img.src;im.alt='';
+    const inp=document.createElement('input');inp.type='text';inp.value=r.label||'';inp.placeholder='Titre (ex. : Vue face)';inp.setAttribute('aria-label',`Titre du rendu ${i+1}`);
+    inp.oninput=()=>{r.label=inp.value;draw()};
+    const tools=document.createElement('div');tools.className='tools';
+    const mk=(txt,title,fn,on)=>{const b=document.createElement('button');b.type='button';b.className='ic'+(on?' on':'');b.textContent=txt;b.title=title;b.setAttribute('aria-label',title);b.onclick=fn;tools.appendChild(b)};
+    mk('★','Utiliser en couverture',()=>{if(S.cover!==i){S.cover=i;S.crop=C0()}renderList();draw()},S.cover===i);
+    mk('↑','Monter',()=>{if(i>0){[S.renders[i-1],S.renders[i]]=[S.renders[i],S.renders[i-1]];if(S.cover===i)S.cover--;else if(S.cover===i-1)S.cover++;renderList();draw()}});
+    mk('✕','Retirer',()=>{S.renders.splice(i,1);if(S.cover>=S.renders.length)S.cover=0;else if(S.cover>i)S.cover--;M.del('images',r.imgId).catch(()=>{});renderList();draw()});
+    d.append(im,inp,tools);L.appendChild(d);
+  });
+}
+function guessName(f){
+  let s=f.name.replace(/\.[^.]+$/,'');
+  s=s.replace(/[_\-.]+/g,' ').replace(/\b(render|rendu|rendus|capture|cam(era)?\d*|vue|view|img|image|screenshot|final|v\d+)\b/gi,' ').replace(/\b\d{1,4}\b/g,' ').replace(/\s+/g,' ').trim();
+  return s;
+}
+async function addRenders(files){
+  files=files.filter(f=>f.type&&f.type.startsWith('image/'));if(!files.length)return;
+  if(!val('name')){const g=guessName(files[0]);if(g)$('name').value=g}
+  $('saved').textContent='Import…';
+  for(const f of files){const imgId=await M.saveImage(f);const img=await M.loadImg(URL.createObjectURL(f));S.renders.push({img,imgId,label:'',crop:C0()})}
+  renderList();draw();
+}
+function dropzone(zone,input,fn){
+  input.onchange=()=>{fn([...input.files]);input.value=''};
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('on')};
+  zone.ondragleave=()=>zone.classList.remove('on');
+  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('on');fn([...e.dataTransfer.files])};
+}
+dropzone($('rdrop'),$('rfile'),addRenders);
+dropzone($('sdrop'),$('sfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;
+  if(S.scene)M.del('images',S.scene.imgId).catch(()=>{});
+  const imgId=await M.saveImage(f);S.scene={img:await M.loadImg(URL.createObjectURL(f)),imgId,crop:C0(),label:'La scène'};$('sceneOn').checked=true;draw()});
+
+/* ---------- prestataires ---------- */
+function renderLib(){
+  const L=$('lib');L.replaceChildren();
+  if(!S.lib.length){const p=document.createElement('p');p.className='note';p.style.gridColumn='1/-1';p.textContent='Aucun prestataire enregistré.';L.appendChild(p)}
+  S.lib.forEach(it=>{
+    const d=document.createElement('div');d.className='pr'+(S.presta===it?' sel':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',`Choisir ${it.name}`);
+    const im=document.createElement('img');im.src=it.img.src;im.alt='';
+    const sp=document.createElement('span');sp.textContent=it.name;
+    const x=document.createElement('button');x.type='button';x.className='ic x';x.textContent='✕';x.setAttribute('aria-label',`Supprimer ${it.name}`);
+    x.onclick=async e=>{e.stopPropagation();if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='Sûr ?';return}
+      S.lib=S.lib.filter(o=>o!==it);if(S.presta===it)S.presta=null;await M.del('prestas',it.id);M.del('images',it.image).catch(()=>{});renderLib();draw()};
+    const pick=()=>{S.presta=it;$('prestaOn').checked=true;renderLib();draw()};
+    d.onclick=pick;d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};
+    d.append(im,sp,x);L.appendChild(d);
+  });
+}
+$('pfile').onchange=async()=>{
+  const f=$('pfile').files[0];$('pfile').value='';if(!f)return;
+  const name=val('pname')||f.name.replace(/\.[^.]+$/,'');
+  const blob=await M.cleanLogo(f);const image=await M.saveImage(blob);
+  const it={id:M.uid(),name,image,at:Date.now()};await M.put('prestas',it);
+  it.img=await M.loadImg(URL.createObjectURL(blob));
+  S.lib.push(it);S.presta=it;$('prestaOn').checked=true;$('pname').value='';$('libnote').textContent='Enregistré dans ta bibliothèque (sur cet appareil).';renderLib();draw();
+};
+
+/* ---------- sauvegarde ---------- */
+const persist=M.autosaver(async()=>{
+  if(!S.id)return;
+  const o={id:S.id,type:'design',at:Date.now(),name:val('name'),client:val('client'),cover:S.cover,crop:S.crop,skipCover:S.skipCover,skipEnd:S.skipEnd,presta:S.presta?S.presta.id:null,v:{}};
+  FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
+  o.renders=S.renders.map(r=>({imgId:r.imgId,label:r.label||'',crop:r.crop,skip:!!r.skip}));
+  o.scene=S.scene?{imgId:S.scene.imgId,crop:S.scene.crop,skip:!!S.scene.skip,label:S.scene.label}:null;
+  o.images=[...o.renders.map(r=>r.imgId),o.scene&&o.scene.imgId].filter(Boolean);
+  await M.put('projets',o);
+},s=>$('saved').textContent=s);
+function save(){if(!loading)persist()}
+async function load(){
+  const q=new URLSearchParams(location.search);let id=q.get('id');
+  try{
+    const lib=await M.prestas();
+    for(const p of lib){const img=await M.loadStored(p.image).catch(()=>null);if(img)S.lib.push(Object.assign(p,{img}))}
+    const o=id&&await M.get('projets',id);
+    if(o&&o.type==='design'){
+      S.id=o.id;
+      FIELDS.forEach(k=>{if(o.v&&typeof o.v[k]==='string')$(k).value=o.v[k]});CHECKS.forEach(k=>{if(o.v&&typeof o.v[k]==='boolean')$(k).checked=o.v[k]});
+      S.cover=o.cover|0;S.crop=o.crop||C0();S.skipCover=!!o.skipCover;S.skipEnd=!!o.skipEnd;
+      for(const r of o.renders||[]){const img=await M.loadStored(r.imgId).catch(()=>null);if(img)S.renders.push({img,imgId:r.imgId,label:r.label,crop:r.crop||C0(),skip:!!r.skip})}
+      if(o.scene){const img=await M.loadStored(o.scene.imgId).catch(()=>null);if(img)S.scene={img,imgId:o.scene.imgId,crop:o.scene.crop||C0(),skip:!!o.scene.skip,label:o.scene.label??'La scène'}}
+      S.presta=S.lib.find(p=>p.id===o.presta)||null;
+      $('saved').textContent='Enregistré';
+    }else{
+      S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id);
+    }
+  }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
+  if(S.cover>=S.renders.length)S.cover=0;
+  renderList();renderLib();loading=false;draw();
+}
+
+/* ---------- export ---------- */
+function openExport(){
+  const L=$('xlist');L.replaceChildren();
+  pages().forEach((p,i)=>{
+    const lb=document.createElement('label');lb.className='xi';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=p.inc;
+    cb.onchange=()=>{pages()[i].f(!cb.checked);count();draw()};
+    const im=document.createElement('canvas');im.width=192;im.height=108;const g=im.getContext('2d');g.scale(.1,.1);p.draw(g);
+    const tx=document.createElement('span');tx.textContent=p.name+(p.title&&p.title.get().trim()?' — '+p.title.get().trim():'');
+    lb.append(cb,im,tx);L.appendChild(lb);
+  });
+  count();$('xdlg').hidden=false;$('xgo').focus();
+}
+function count(){const n=pages().filter(p=>p.inc).length;$('xgo').textContent=n?`Exporter ${n} page${n>1?'s':''}`:'Aucune page';$('xgo').disabled=!n}
+$('pdf').onclick=openExport;
+$('xno').onclick=()=>{$('xdlg').hidden=true;$('pdf').focus()};
+$('xall').onclick=()=>{pages().forEach(p=>p.f(false));openExport();draw()};
+$('xdlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('xno').click()});
+$('xgo').onclick=()=>{
+  $('xdlg').hidden=true;const b=$('pdf');b.disabled=true;$('status').textContent='Création du PDF…';
+  setTimeout(()=>{
+    try{
+      const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'px',format:[W,H],hotfixes:['px_scaling'],compress:true});
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+      pages().filter(p=>p.inc).forEach((p,i)=>{p.draw(c);if(i)pdf.addPage([W,H],'landscape');pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,W,H)});
+      M.download(pdf.output('blob'),`MIZ-VISUEL_${M.fileSlug(val('name'))}_DOSSIER-DESIGN.pdf`);
+      $('status').textContent='PDF prêt.';
+    }catch(e){$('status').textContent='Export impossible : '+(e&&e.message||'erreur')}
+    finally{b.disabled=false}
+  },30);
+};
+
+$('f').addEventListener('input',draw);$('f').addEventListener('change',draw);$('f').addEventListener('submit',e=>e.preventDefault());
+Promise.all([['h','img/logo-h.png'],['v','img/logo-v.png'],['s','img/symbole.png']].map(([k,s])=>M.loadImg(s).then(i=>IMG[k]=i).catch(()=>{})))
+  .then(()=>document.fonts.load('900 120px Inter').catch(()=>{})).then(load);
+}
+</script>
+</body>
+</html>
