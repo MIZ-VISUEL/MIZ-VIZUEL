@@ -32,3 +32,7 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 
 ### v1.8.0
 - Plus de plan automatique : chaque capture importée crée une page, glisser une capture sur n’importe quelle page, déplacer, agrandir par le coin, Suppr pour retirer, « + Page vide », « Supprimer » une page plan.
+
+### v1.9.0 / 1.9.1
+- Écran d’import au départ (captures, MVR, SYNO, RACK, couverture), bouton « Importer » pour y revenir.
+- Structure : plus de métrage total.

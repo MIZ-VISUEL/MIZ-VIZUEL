@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.8.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.9.1';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.8.0">
+<link rel="stylesheet" href="style.css?v=1.9.1">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -32,9 +32,24 @@
 <body>
 <header class="top">
 <a class="brand" href="./"><img src="img/logo-h.png" alt="MIZ VISUEL — retour aux dossiers"><h1>Dossier technique</h1></a>
-<div class="acts"><span class="st" id="status"></span><span class="st" id="saved"></span><a class="btn" href="./">Mes projets</a><button class="btn pri" id="pdf" type="button">Exporter en PDF</button></div>
+<div class="acts"><span class="st" id="status"></span><span class="st" id="saved"></span><button class="btn" id="sOpen" type="button">Importer</button><a class="btn" href="./">Mes projets</a><button class="btn pri" id="pdf" type="button">Exporter en PDF</button></div>
 </header>
 
+<section class="setup" id="setup" hidden>
+<div class="sbox">
+<h2>Nouveau dossier technique</h2>
+<input type="text" id="sName" placeholder="Nom du projet" aria-label="Nom du projet">
+<label class="drop big" id="sCap">Captures<input type="file" accept="image/*,application/pdf,.pdf" multiple></label>
+<div class="sthumbs" id="sThumbs"></div>
+<div class="sgrid">
+<label class="drop" id="sMvr">MVR<input type="file" accept=".mvr,.zip"></label>
+<label class="drop" id="sSyno">PDF SYNO<input type="file" accept="application/pdf,.pdf"></label>
+<label class="drop" id="sRack">PDF RACK<input type="file" accept="application/pdf,.pdf"></label>
+<label class="drop" id="sCov">Image de couverture<input type="file" accept="image/*"></label>
+</div>
+<button type="button" class="btn pri" id="sGo">Continuer</button>
+</div>
+</section>
 <main class="gen">
 <aside class="form">
 <form id="f" autocomplete="off">
@@ -136,10 +151,10 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.8.0"></script>
-<script src="plans.js?v=1.8.0"></script>
-<script src="synorack.js?v=1.8.0"></script>
-<script src="mvrgeo.js?v=1.8.0"></script>
+<script src="common.js?v=1.9.1"></script>
+<script src="plans.js?v=1.9.1"></script>
+<script src="synorack.js?v=1.9.1"></script>
+<script src="mvrgeo.js?v=1.9.1"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -285,11 +300,10 @@ function pageMat(c,t,i,n){
   if(R.length>max-1){font(c,500,22);c.fillStyle=t.mu;c.fillText(`+ ${R.length-(max-1)} autres références`,AREA.x+14,y+84)}
   if(hasS){
     font(c,900,30);c.fillStyle=t.ink;c.fillText('Structure',xR,AREA.y-6);
-    const rows=SR.map(e=>[e.qty,e.type,e.len?mtr(e.len):'—',e.len?mtr(e.len*e.qty):'—']);
-    y=table(c,t,xR,AREA.y+40,[['Qté',130],['Modèle',wR-130-170-190],['Long.',170,1],['Total',190,1]],rows,max-1);
+    const rows=SR.map(e=>[e.qty,e.type,e.len?mtr(e.len):'—']);
+    y=table(c,t,xR,AREA.y+40,[['Qté',130],['Modèle',wR-130-200],['Long.',200,1]],rows,max-1);
     const cnt=SR.reduce((a,r)=>a+(+r.qty||0),0),tot=SR.reduce((a,r)=>a+(r.len||0)*(+r.qty||0),0);
     font(c,900,36);c.fillStyle=t.ink;c.fillText(`${cnt} éléments`,xR+14,y+30);const w2=c.measureText(`${cnt} éléments`).width;
-    if(tot){font(c,600,26);c.fillStyle=t.mu;c.fillText(`${mtr(tot)} au total`,xR+14+w2+30,y+38)}
     if(S.supports.length){font(c,900,36);c.fillStyle=t.ink;c.fillText(`${S.supports.length} points d’accroche`,xR+14,y+90)}
   }
 }
@@ -557,6 +571,7 @@ async function addImgs(arr,files){
   renderLists();draw();
 }
 function dropzone(zone,input,fn){
+  zone._fn=fn;
   input.onchange=()=>{fn([...input.files]);input.value=''};
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('on')};zone.ondragleave=()=>zone.classList.remove('on');
   zone.ondrop=e=>{e.preventDefault();zone.classList.remove('on');fn([...e.dataTransfer.files])};
@@ -619,6 +634,7 @@ const persist=M.autosaver(async()=>{
   await M.put('projets',o);
 },s=>$('saved').textContent=s);
 function save(){if(!loading)persist()}
+let fresh=false;
 async function load(){
   const id=new URLSearchParams(location.search).get('id');
   if(id)M.busy('Ouverture du projet');
@@ -635,10 +651,23 @@ async function load(){
       if(o.synoId){const bl=await M.get('images',o.synoId).catch(()=>null);if(bl){S.synoId=o.synoId;await setSyno(bl,o.synoName||'SYNO.pdf')}}
       if(o.rackId){const bl=await M.get('images',o.rackId).catch(()=>null);if(bl){S.rackId=o.rackId;await setRack(bl,o.rackName||'RACK.pdf')}}
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
-    }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
+    }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id);fresh=true}
   }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
-  renderLists();renderLib();applyLayers();mvrInfo();renderLegEd();renderStEd();loading=false;draw();M.idle();
+  renderLists();renderLib();applyLayers();mvrInfo();renderLegEd();renderStEd();loading=false;draw();M.idle();if(fresh)openSetup();
 }
+
+/* ---------- écran d'import ---------- */
+function setupState(){
+  const ok=(id,on,txt)=>{const z=$(id);z.classList.toggle('done',!!on);z.dataset.st=on?txt:''};
+  ok('sCap',S.plans.length,`${S.plans.length} capture${S.plans.length>1?'s':''}`);
+  ok('sMvr',S.mvrName,`${S.mvrName} · ${S.fixtures.length} machines`);
+  ok('sSyno',S.syno,'chargé');ok('sRack',S.racks.length,`${S.racks.length} rack${S.racks.length>1?'s':''}`);ok('sCov',S.cover,'chargée');
+  const T=$('sThumbs');T.replaceChildren(...S.plans.map(it=>{const i=document.createElement('img');i.src=it.img.src;i.alt=it.label||'';return i}));
+}
+[['sCap','pdrop'],['sMvr','mdrop'],['sSyno','yndrop'],['sRack','rkdrop'],['sCov','cdrop']].forEach(([a,b])=>dropzone($(a),$(a).querySelector('input'),async fs=>{await $(b)._fn(fs);setupState()}));
+function openSetup(){$('sName').value=val('name');setupState();$('setup').hidden=false}
+$('sOpen').onclick=openSetup;
+$('sGo').onclick=()=>{if($('sName').value.trim()){$('name').value=$('sName').value.trim()}$('setup').hidden=true;draw()};
 
 /* ---------- export ---------- */
 function openExport(){
