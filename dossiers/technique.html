@@ -6,7 +6,7 @@
 <title>MIZ VISUEL — Dossier technique</title>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.0.2">
+<link rel="stylesheet" href="style.css?v=1.1.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -56,7 +56,18 @@
 </fieldset>
 
 <fieldset>
-<legend>Plans d’implantation</legend>
+<legend>Plans automatiques (MVR + DXF)</legend>
+<div class="tog"><label for="onTop">Vue de dessus</label><input type="checkbox" id="onTop" checked></div>
+<div class="tog"><label for="onFace">Vue de face</label><input type="checkbox" id="onFace" checked></div>
+<div class="tog"><label for="onTruss">Une page par pont</label><input type="checkbox" id="onTruss" checked></div>
+<div class="tog"><label for="onLabels">ID et adresses sur la vue de dessus</label><input type="checkbox" id="onLabels" checked></div>
+<label class="drop" id="ddrop">Glisse le DXF de la salle / scène (facultatif)<br>Ses blocs de machines donnent la forme des fixtures<input type="file" id="dfile" accept=".dxf"></label>
+<div class="mvr" id="dxfinfo" hidden></div>
+<p class="note">Le DXF doit être dans le même repère que le MVR (même origine).</p>
+</fieldset>
+
+<fieldset>
+<legend>Plans d’implantation (captures)</legend>
 <label class="drop" id="pdrop">Glisse tes captures de plans (vue de dessus, face, 3D…)<input type="file" id="pfile2" accept="image/*" multiple></label>
 <div class="rlist" id="plist"></div>
 </fieldset>
@@ -102,14 +113,16 @@
 
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/jszip.min.js"></script>
-<script src="common.js?v=1.0.2"></script>
+<script src="lib/dxf-parser.min.js"></script>
+<script src="common.js?v=1.1.0"></script>
+<script src="plans.js?v=1.1.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
 const M=MIZ,$=id=>document.getElementById(id);
 const {contain,poly,tracked,measureTracked,font,wrap,fit,dot}=M;
-const S={id:null,fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
-const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw'];
+const S={id:null,dxf:null,dxfId:null,dxfName:'',fixtures:[],mvrName:'',plans:[],synos:[],cover:null,presta:null,lib:[],skip:{}};
+const FIELDS=['name','client','lieu','date','version','ld','dt','reg'],CHECKS=['onCover','onPlans','onPatch','onSyno','onMat','prestaOn','thColor','thBw','onTop','onFace','onTruss','onLabels'];
 const IMG={};let loading=true;
 const val=id=>$(id).value.trim();
 
@@ -196,11 +209,11 @@ function matRows(){
 function pageMat(c,t,i,n){
   frame(c,t,'Matériel','Liste du matériel',i,n);
   const R=matRows(),total=S.fixtures.length,univ=new Set(S.fixtures.map(f=>f.univ).filter(Boolean)).size;
-  const cols=[['Qté',180],['Fixture',1000],['Mode',700],['Univers',380]];
+  const cols=[['Qté',180],['Fixture',1200],['Mode',880]];
   let x=AREA.x;const y0=AREA.y;
   font(c,700,20);c.fillStyle=t.mu;cols.forEach(([k,w])=>{tracked(c,k.toUpperCase(),x+14,y0+14,2.6);x+=w});
   R.slice(0,PERPAGE-3).forEach((e,r)=>{const y=y0+60+r*ROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(AREA.x,y,AREA.w,ROWH)}
-    const v=[String(e.qty),e.type,(e.mode||'—')+(e.ch?`/${e.ch}ch`:''),[...e.u].sort((a,b)=>a-b).join(', ')||'—'];
+    const v=[String(e.qty),e.type,(e.mode||'—')+(e.ch?`/${e.ch}ch`:'')];
     x=AREA.x;v.forEach((s,k)=>{font(c,k===0?900:500,k===0?30:26);c.fillStyle=k===0?t.ac:(k===3?t.mu:t.ink);c.fillText(fit(c,s,cols[k][1]-28),x+14,y+(k===0?9:12));x+=cols[k][1]})});
   const y=y0+60+Math.min(R.length,PERPAGE-3)*ROWH+40;
   font(c,900,40);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y);const tw=c.measureText(`${total} machines`).width;font(c,600,30);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+40,y+6);
@@ -210,6 +223,13 @@ function pages(){
   const t=T(),raw=[];
   if($('onCover').checked)raw.push({key:'cover',name:'Couverture',draw:(c,i,n)=>pageCover(c,t,i,n)});
   if($('onPlans').checked)S.plans.forEach((it,k)=>raw.push({key:'pl'+it.imgId,name:`Plan ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Plan d’implantation',i,n)}));
+  const placed=S.fixtures.filter(f=>Number.isFinite(f.x));
+  if(placed.length){
+    const data=PLANS.prepare(placed,S.dxf);
+    if($('onTop').checked)raw.push({key:'top',name:'Vue de dessus',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de dessus',i,n);PLANS.topView(c,t,AREA,data,S.dxf,{labels:$('onLabels').checked,dxfFit:false})}});
+    if($('onFace').checked)raw.push({key:'face',name:'Vue de face',draw:(c,i,n)=>{frame(c,t,'Plan d’implantation','Vue de face',i,n);PLANS.faceView(c,t,AREA,data)}});
+    if($('onTruss').checked)data.trusses.forEach(tr=>raw.push({key:'tr'+tr.name,name:tr.name,draw:(c,i,n)=>{frame(c,t,'Implantation par pont',tr.name,i,n);PLANS.trussView(c,t,AREA,data,tr,S.dxf)}}));
+  }
   if($('onPatch').checked&&S.fixtures.length){const F=sorted(),parts=Math.ceil(F.length/PPER);for(let p=0;p<parts;p++){const rows=F.slice(p*PPER,(p+1)*PPER);raw.push({key:'patch'+p,name:`Patch ${p+1}/${parts}`,draw:(c,i,n)=>pagePatch(c,t,rows,p+1,parts,i,n)})}}
   if($('onSyno').checked)S.synos.forEach((it,k)=>raw.push({key:'sy'+it.imgId,name:`Synoptique ${k+1}`,title:{get:()=>it.label||'',set:v=>{it.label=v;renderLists()}},draw:(c,i,n)=>pageImage(c,t,it,'Synoptique',i,n)}));
   if($('onMat').checked&&S.fixtures.length)raw.push({key:'mat',name:'Matériel',draw:(c,i,n)=>pageMat(c,t,i,n)});
@@ -262,6 +282,19 @@ async function readGdtf(zip,spec){
     return {name:ft&&(ft.getAttribute('LongName')||ft.getAttribute('Name')),maker:ft&&ft.getAttribute('Manufacturer'),modes};
   }catch(e){return null}
 }
+function mat(el){
+  const m=[...el.children].find(c=>c.tagName==='Matrix');if(!m)return null;
+  const n=(m.textContent.match(/-?[\d.]+(?:e-?\d+)?/gi)||[]).map(Number);
+  if(n.length<12)return null;return [n.slice(0,3),n.slice(3,6),n.slice(6,9),n.slice(9,12)];
+}
+function apply(M,p){return [p[0]*M[0][0]+p[1]*M[1][0]+p[2]*M[2][0]+M[3][0],p[0]*M[0][1]+p[1]*M[1][1]+p[2]*M[2][1]+M[3][1],p[0]*M[0][2]+p[1]*M[1][2]+p[2]*M[2][2]+M[3][2]]}
+function vec(M,v){return [v[0]*M[0][0]+v[1]*M[1][0]+v[2]*M[2][0],v[0]*M[0][1]+v[1]*M[1][1]+v[2]*M[2][1],v[0]*M[0][2]+v[1]*M[1][2]+v[2]*M[2][2]]}
+function place(el){
+  // position globale (mm) et orientation dans le plan
+  let p=[0,0,0],u=[1,0,0];let e=el;
+  while(e&&e.tagName!=='GeneralSceneDescription'){const M=mat(e);if(M){p=apply(M,p);u=vec(M,u)}e=e.parentElement}
+  return {x:Math.round(p[0]),y:Math.round(p[1]),z:Math.round(p[2]),a:Math.atan2(u[1],u[0])};
+}
 function holder(el){
   let p=el.parentElement;
   while(p){const tg=p.tagName;if(['Truss','GroupObject','SceneObject','Support','Projector','Layer'].includes(tg)&&p.getAttribute('name'))return p.getAttribute('name');p=p.parentElement}
@@ -280,7 +313,7 @@ async function readMvr(file){
     const g1=gd[spec];
     let univ=0,addr=0;const ad=fx.getElementsByTagName('Address')[0];
     if(ad){const a=ad.textContent.trim();if(a.includes('.')){const [u,d]=a.split('.').map(Number);univ=u;addr=d}else{const n=+a;if(n>0){univ=Math.floor((n-1)/512)+1;addr=(n-1)%512+1}}}
-    out.push({name:fx.getAttribute('name')||'',fid:txt(fx,'FixtureID')||txt(fx,'CustomId')||'',type:prettyType(spec||'—',g1),mode,univ,addr,ch:g1&&g1.modes&&g1.modes[mode]||0,pos:holder(fx)});
+    out.push({name:fx.getAttribute('name')||'',fid:txt(fx,'FixtureID')||txt(fx,'CustomId')||'',type:prettyType(spec||'—',g1),mode,univ,addr,ch:g1&&g1.modes&&g1.modes[mode]||0,pos:holder(fx),...place(fx)});
   }
   return out;
 }
@@ -320,6 +353,13 @@ function dropzone(zone,input,fn){
 dropzone($('pdrop'),$('pfile2'),fs=>addImgs(S.plans,fs));
 dropzone($('sdrop'),$('sfile'),fs=>addImgs(S.synos,fs));
 dropzone($('cdrop'),$('cfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;if(S.cover)M.del('images',S.cover.imgId).catch(()=>{});const imgId=await M.saveImage(f);S.cover={img:await M.loadImg(URL.createObjectURL(f)),imgId};draw()});
+async function setDxf(blob,name){
+  try{S.dxf=PLANS.parseDxf(await blob.text());S.dxfName=name;
+    const n=Object.keys(S.dxf.blocks).length;$('dxfinfo').hidden=false;$('dxfinfo').replaceChildren();
+    const b=document.createElement('b');b.textContent=name;const sp=document.createElement('span');sp.textContent=` · ${S.dxf.ents.length} éléments · ${n} blocs`;$('dxfinfo').append(b,sp);
+  }catch(e){S.dxf=null;$('dxfinfo').hidden=false;$('dxfinfo').textContent='DXF illisible : '+(e.message||'erreur')}
+}
+dropzone($('ddrop'),$('dfile'),async fs=>{const f=fs[0];if(!f)return;if(S.dxfId)M.del('images',S.dxfId).catch(()=>{});S.dxfId=await M.saveImage(f);await setDxf(f,f.name);draw()});
 dropzone($('mdrop'),$('mfile'),async fs=>{const f=fs[0];if(!f)return;
   try{S.fixtures=await readMvr(f);S.mvrName=f.name;if(!val('name'))$('name').value=clean(f.name);mvrInfo();$('saved').textContent='';draw()}
   catch(e){$('saved').textContent='';$('mvrinfo').hidden=false;$('mvrinfo').textContent='Fichier MVR illisible : '+(e.message||'erreur')}});
@@ -344,10 +384,10 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,mvrName:S.mvrName};
+  const o={id:S.id,type:'technique',at:Date.now(),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.fixtures,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
   const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
-  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[]);
+  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],o.dxfId?[o.dxfId]:[]);
   await M.put('projets',o);
 },s=>$('saved').textContent=s);
 function save(){if(!loading)persist()}
@@ -362,6 +402,7 @@ async function load(){
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
+      if(o.dxfId){const bl=await M.get('images',o.dxfId).catch(()=>null);if(bl){S.dxfId=o.dxfId;await setDxf(bl,o.dxfName||'plan.dxf')}}
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
     }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id)}
   }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
