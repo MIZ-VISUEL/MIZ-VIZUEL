@@ -36,3 +36,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 ### v1.9.0 / 1.9.1
 - Écran d’import au départ (captures, MVR, SYNO, RACK, couverture), bouton « Importer » pour y revenir.
 - Structure : plus de métrage total.
+- 1.9.2 : séparateur orange et espace plus large entre deux tableaux d’une même page.

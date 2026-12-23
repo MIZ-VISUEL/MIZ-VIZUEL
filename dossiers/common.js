@@ -2,7 +2,7 @@
 // Tout est gardé dans le navigateur de chaque personne (IndexedDB) : projets, images, prestataires.
 'use strict';
 const MIZ = (() => {
-  const VERSION = '1.9.1';
+  const VERSION = '1.9.2';
 
   /* ---------- base locale ---------- */
   let dbp = null;

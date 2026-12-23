@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.9.1';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.9.2';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.9.1">
+<link rel="stylesheet" href="style.css?v=1.9.2">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -151,10 +151,10 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.9.1"></script>
-<script src="plans.js?v=1.9.1"></script>
-<script src="synorack.js?v=1.9.1"></script>
-<script src="mvrgeo.js?v=1.9.1"></script>
+<script src="common.js?v=1.9.2"></script>
+<script src="plans.js?v=1.9.2"></script>
+<script src="synorack.js?v=1.9.2"></script>
+<script src="mvrgeo.js?v=1.9.2"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -221,13 +221,14 @@ function pageImage(c,t,it,eyebrow,i,n){
 const ROWH=50,PERPAGE=Math.floor((AREA.h-60)/ROWH);
 // patch condensé : 2 colonnes de tableau par page
 const PCOLS=[['ID',110],['Nom',250],['Fixture',320],['Mode · Adresse',300],['Canaux',120]];
-const PROWH=40,PGAP=60,PBLK=(AREA.w-PGAP)/2,PROWS=Math.floor((AREA.h-56)/PROWH),PPER=PROWS*2;
+const PROWH=40,PGAP=140,PBLK=(AREA.w-PGAP)/2,PROWS=Math.floor((AREA.h-56)/PROWH),PPER=PROWS*2;
 const ua=f=>f.univ&&f.addr?`${f.univ}.${String(f.addr).padStart(3,'0')}`:'—';
 function pagePatch(c,t,rows,part,parts,i,n){
   frame(c,t,'Patch DMX'+(parts>1?` · ${part}/${parts}`:''),'Patch DMX',i,n);
   const y0=AREA.y;
   for(let b=0;b<2;b++){
     const bx=AREA.x+b*(PBLK+PGAP),blk=rows.slice(b*PROWS,(b+1)*PROWS);if(!blk.length)break;
+    if(b===1){c.fillStyle=t.ac;c.fillRect(AREA.x+PBLK+PGAP/2-2,y0,4,AREA.h)}
     let x=bx;font(c,700,18);c.fillStyle=t.mu;PCOLS.forEach(([k,w],j)=>{const tw=M.measureTracked(c,k.toUpperCase(),2.4);tracked(c,k.toUpperCase(),j===3||j===4?x+w-14-tw:x+12,y0+14,2.4);x+=w});
     blk.forEach((f,r)=>{const y=y0+50+r*PROWH;if(r%2===0){c.fillStyle=t.alt;c.fillRect(bx,y,PBLK,PROWH)}
       x=bx;const ty=y+9;
@@ -290,7 +291,7 @@ $('stAdd').onclick=()=>{S.stExtra.push({type:'',len:0,qty:1});renderStEd();draw(
 
 function pageMat(c,t,i,n){
   frame(c,t,'Matériel','Liste du matériel',i,n);
-  const R=legendRows().filter(r=>!r.hide),SR=structRowsEd().filter(r=>!r.hide),hasS=SR.length>0||S.supports.length>0,gap=80;
+  const R=legendRows().filter(r=>!r.hide),SR=structRowsEd().filter(r=>!r.hide),hasS=SR.length>0||S.supports.length>0,gap=140;
   const wL=hasS?Math.round((AREA.w-gap)*.58):AREA.w,xR=AREA.x+wL+gap,wR=AREA.w-wL-gap,max=PERPAGE-3;
   font(c,900,30);c.fillStyle=t.ink;c.textBaseline='top';
   c.fillText('Machines',AREA.x,AREA.y-6);
@@ -299,6 +300,7 @@ function pageMat(c,t,i,n){
   font(c,900,36);c.fillStyle=t.ink;c.fillText(`${total} machines`,AREA.x+14,y+30);const tw=c.measureText(`${total} machines`).width;if(univ){font(c,600,26);c.fillStyle=t.mu;c.fillText(`${univ} univers DMX`,AREA.x+14+tw+30,y+38)}
   if(R.length>max-1){font(c,500,22);c.fillStyle=t.mu;c.fillText(`+ ${R.length-(max-1)} autres références`,AREA.x+14,y+84)}
   if(hasS){
+    c.fillStyle=t.ac;c.fillRect(AREA.x+wL+gap/2-2,AREA.y-40,4,AREA.h+40);
     font(c,900,30);c.fillStyle=t.ink;c.fillText('Structure',xR,AREA.y-6);
     const rows=SR.map(e=>[e.qty,e.type,e.len?mtr(e.len):'—']);
     y=table(c,t,xR,AREA.y+40,[['Qté',130],['Modèle',wR-130-200],['Long.',200,1]],rows,max-1);
