@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossiers</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.14.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.15.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.14.0">
+<link rel="stylesheet" href="style.css?v=1.15.0">
 <style>
 .home{max-width:1100px;margin:0 auto;padding:48px 24px 80px}
 .home h2{font-size:15px;font-weight:700;color:var(--ac);margin:0 0 16px}
@@ -51,11 +51,12 @@
 <p>Plans, patch DMX depuis le MVR, synoptique et matériel. A3 paysage, couleur ou noir et blanc.</p>
 </a>
 </div>
-<h2>Mes projets</h2>
+<div class="row" style="justify-content:space-between;align-items:center"><h2>Mes projets</h2><label class="btn" for="imp">Importer un projet</label><input type="file" id="imp" accept=".miz,.zip" multiple style="display:none"></div>
 <div class="plist" id="list"><p class="empty">Chargement…</p></div>
 <p class="note" style="margin-top:28px">v<span id="ver"></span></p>
 </main>
-<script src="common.js?v=1.14.0"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="common.js?v=1.15.0"></script>
 <script>
 {
   const $=id=>document.getElementById(id);
@@ -75,9 +76,35 @@
       del.onclick=async()=>{if(del.dataset.c!=='1'){del.dataset.c='1';del.textContent='Supprimer ?';del.style.width='auto';return}
         for(const id of (p.images||[]))await MIZ.del('images',id).catch(()=>{});
         await MIZ.del('projets',p.id);show()};
-      r.append(bd,tx,op,del);L.appendChild(r);
+      const ex=document.createElement('button');ex.type='button';ex.className='btn';ex.textContent='Exporter';ex.setAttribute('aria-label','Exporter '+(p.name||'ce projet'));ex.onclick=()=>exportProj(p);
+      r.append(bd,tx,op,ex,del);L.appendChild(r);
     });
   }
+  // fichier .miz = projet.json + images/ : pour passer un projet d'un navigateur à l'autre
+  const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
+  const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf'};
+  async function exportProj(p){
+    MIZ.busy('Export du projet…');
+    try{
+      const z=new JSZip(),o={...p};
+      if(p.presta){const ps=await MIZ.all('prestas');const q=ps.find(x=>x.id===p.presta);if(q)o.prestaName=q.name}
+      for(const id of (p.images||[])){const b=await MIZ.get('images',id);if(b)z.file(`images/${id}.${EXT[b.type]||'bin'}`,b)}
+      z.file('projet.json',JSON.stringify(o));
+      MIZ.download(await z.generateAsync({type:'blob'}),`MIZ-VISUEL_${MIZ.fileSlug(p.name||'PROJET')}_${p.type==='design'?'DESIGN':'TECHNIQUE'}.miz`);
+    }finally{MIZ.idle()}
+  }
+  async function importFile(f){
+    const z=await JSZip.loadAsync(f),o=JSON.parse(await z.file('projet.json').async('string'));
+    for(const n of Object.keys(z.files).filter(n=>n.startsWith('images/')&&!z.files[n].dir)){
+      const base=n.slice(7),id=base.replace(/\.[^.]+$/,''),ext=(base.split('.').pop()||'').toLowerCase();
+      const ab=await z.file(n).async('arraybuffer');await MIZ.put('images',new Blob([ab],{type:MIME[ext]||''}),id);
+    }
+    if(o.prestaName){const ps=await MIZ.prestas();const q=ps.find(x=>x.name===o.prestaName);o.presta=q?q.id:(ps[0]&&ps[0].id)||null;delete o.prestaName}
+    if(await MIZ.get('projets',o.id))o.id=MIZ.uid();
+    o.at=Date.now();await MIZ.put('projets',o);
+  }
+  $('imp').onchange=async e=>{const fs=[...e.target.files];e.target.value='';MIZ.busy('Import du projet…');
+    try{for(const f of fs)await importFile(f)}catch(err){alert('Fichier illisible : '+(err&&err.message||err))}finally{MIZ.idle()}show()};
   show();
 }
 </script>
