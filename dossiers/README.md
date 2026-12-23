@@ -39,3 +39,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - 1.9.2 : séparateur orange et espace plus large entre deux tableaux d’une même page.
 - 1.10.0 : capture de légende (image Capture) utilisée à la place de la légende courte, redimensionnable par le coin.
 - 1.12.0 : 3 légendes (machines, structure, câblage). Capture de légende découpée en icônes couleur à glisser. Légende figée quand on la pose. Sélection + Suppr / « Supprimer la légende ».
+- 1.12.1 : ajouter / retirer des lignes dans chaque légende (même depuis capture ou MVR), « ↺ MVR », bloc Recap machines retiré.

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.12.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.12.1';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.12.0">
+<link rel="stylesheet" href="style.css?v=1.12.1">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -95,7 +95,7 @@
 <div id="kits"></div>
 </fieldset>
 
-<fieldset>
+<fieldset hidden>
 <legend>Recap machines</legend>
 <div class="edl" id="legEd"></div>
 <button class="btn" type="button" id="legAdd" style="width:100%;margin-top:8px">+ Ligne</button>
@@ -164,11 +164,11 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.12.0"></script>
-<script src="plans.js?v=1.12.0"></script>
-<script src="synorack.js?v=1.12.0"></script>
-<script src="mvrgeo.js?v=1.12.0"></script>
-<script src="legend.js?v=1.12.0"></script>
+<script src="common.js?v=1.12.1"></script>
+<script src="plans.js?v=1.12.1"></script>
+<script src="synorack.js?v=1.12.1"></script>
+<script src="mvrgeo.js?v=1.12.1"></script>
+<script src="legend.js?v=1.12.1"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -287,12 +287,14 @@ const num2=v=>{const n=parseFloat(String(v).replace(',','.'));return Number.isFi
 function inp(val,label,on,w){const i=document.createElement('input');i.type='text';i.value=val;i.setAttribute('aria-label',label);i.oninput=()=>{on(i.value);draw()};if(w)i.inputMode=w;return i}
 function tgl(row,on){const b=document.createElement('button');b.type='button';b.className='ic';b.textContent=row.extra!==undefined?'✕':(row.hide?'↺':'✕');b.setAttribute('aria-label',row.extra!==undefined?'Supprimer la ligne':(row.hide?'Réafficher':'Masquer'));b.onclick=on;return b}
 function renderLegEd(){
+  if($('kits').childElementCount)renderKits();
   const L=$('legEd');L.replaceChildren();
   legendRows().forEach(r=>{const d=document.createElement('div');d.className='edr leg'+(r.hide?' off':'');
     const set=(f,v)=>{if(r.extra!==undefined)S.legExtra[r.extra][f]=v;else S.legEd[r.k]={...(S.legEd[r.k]||{}),[f]:v}};
     d.append(inp(r.model,'Modèle',v=>set('model',v)),inp(r.mode,'Mode',v=>set('mode',v)),tgl(r,()=>{if(r.extra!==undefined)S.legExtra.splice(r.extra,1);else set('hide',!r.hide);renderLegEd();draw()}));L.appendChild(d)});
 }
 function renderStEd(){
+  if($('kits').childElementCount)renderKits();
   const L=$('stEd');L.replaceChildren();
   structRowsEd().forEach(r=>{const d=document.createElement('div');d.className='edr st'+(r.hide?' off':'');
     const set=(f,v)=>{if(r.extra!==undefined)S.stExtra[r.extra][f]=v;else S.stEd[r.k]={...(S.stEd[r.k]||{}),[f]:v}};
@@ -706,11 +708,13 @@ async function load(){
 
 async function kitImport(kind,f){
   const K=S.kits[kind];const img=await M.loadImg(URL.createObjectURL(f));let rows=[];try{rows=LEGEND.parse(img)}catch(e){console.error(e)}
-  K.rows=[];K.img=null;
-  if(rows.length){for(const r of rows){const o={};o.txt=await M.saveImage(await LEGEND.toBlob(r.txt));S.imgs[o.txt]=r.txt;if(r.icon){o.icon=await M.saveImage(await LEGEND.toBlob(r.icon));S.imgs[o.icon]=r.icon}K.rows.push(o)}}
-  else{const id=await M.saveImage(f);S.imgs[id]=img;K.img=id}
+  if(rows.length){K.img=null;for(const r of rows){const o={};o.txt=await M.saveImage(await LEGEND.toBlob(r.txt));S.imgs[o.txt]=r.txt;if(r.icon){o.icon=await M.saveImage(await LEGEND.toBlob(r.icon));S.imgs[o.icon]=r.icon}K.rows.push(o)}}
+  else{const id=await M.saveImage(f);S.imgs[id]=img;K.img=id;K.rows=[]}
   renderKits();draw();
 }
+const autoRows=kind=>kind==='fx'?legendRows().filter(r=>!r.hide&&(r.model||r.mode)).map(r=>({label:r.model,sub:r.mode||''})):kind==='tr'?structRowsEd().filter(r=>!r.hide&&r.type).map(r=>({label:r.type,sub:r.len?mtr(r.len):''})):[];
+// la liste affichée = lignes perso, sinon lignes du MVR (copiées dès qu'on y touche)
+const own=K=>K;
 function renderKits(){
   const box=$('kits');box.replaceChildren();
   KITS.forEach(([kind,name])=>{
@@ -719,25 +723,33 @@ function renderKits(){
     const chip=document.createElement('div');chip.className='legchip';chip.draggable=true;chip.textContent='⠿ Glisser sur une page';chip.setAttribute('role','button');chip.setAttribute('aria-label',`Glisser la légende ${name.toLowerCase()} sur une page`);
     chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-legend',kind);e.dataTransfer.effectAllowed='copy'});d.appendChild(chip);
     const btn=(s,l,fn)=>{const b=document.createElement('button');b.type='button';b.className='ic';b.textContent=s;b.title=l;b.setAttribute('aria-label',l);b.onclick=fn;return b};
-    if(kind!=='cab'){
-      if(!K.rows.length&&!K.img){const z=document.createElement('label');z.className='drop';z.textContent='Capture de légende';const i=document.createElement('input');i.type='file';i.accept='image/*';z.appendChild(i);dropzone(z,i,fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(f)kitImport(kind,f)});d.appendChild(z)}
-      else{const all=document.createElement('button');all.type='button';all.className='btn';all.style.cssText='width:100%;margin:8px 0 0';all.textContent='Retirer la capture';all.onclick=()=>{K.rows=[];K.img=null;renderKits();draw()};d.appendChild(all)}
-    }
+    if(kind!=='cab'){const z=document.createElement('label');z.className='drop';z.textContent=K.rows.some(r=>r.txt)||K.img?'Ajouter une capture':'Capture de légende';const i=document.createElement('input');i.type='file';i.accept='image/*';z.appendChild(i);dropzone(z,i,fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(f)kitImport(kind,f)});d.appendChild(z)}
+    const auto=!K.rows.length&&!K.img,shown=auto?autoRows(kind):K.rows;
+    const mat=()=>{if(!K.rows.length&&!K.img)K.rows=autoRows(kind)};
     const L=document.createElement('div');L.className='rlist';
-    if(K.img){const r=document.createElement('div');r.className='ritem';const im=document.createElement('img');im.src=S.imgs[K.img].src;im.alt='';r.append(im,document.createElement('div'),document.createElement('div'));L.appendChild(r)}
-    K.rows.forEach((row,i)=>{
+    if(K.img){const r=document.createElement('div');r.className='ritem';const im=document.createElement('img');im.src=S.imgs[K.img].src;im.alt='';const tl=document.createElement('div');tl.className='tools';tl.appendChild(btn('✕','Retirer la capture',()=>{K.img=null;renderKits();draw()}));r.append(im,document.createElement('div'),tl);L.appendChild(r)}
+    shown.forEach((row,i)=>{
       const r=document.createElement('div');r.className='ritem';let a,b;
       if(row.txt){
         a=document.createElement('img');a.alt='';if(row.icon){a.src=S.imgs[row.icon].toDataURL?S.imgs[row.icon].toDataURL():S.imgs[row.icon].src;a.draggable=true;a.title='Glisser sur une page';a.style.cursor='grab';a.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-img',row.icon);e.dataTransfer.effectAllowed='copy'})}
         b=document.createElement('img');b.className='tx';b.alt='';const tm=S.imgs[row.txt];b.src=tm.toDataURL?tm.toDataURL():tm.src;
+      }else if(kind!=='cab'&&!row.color){
+        a=document.createElement('div');
+        b=document.createElement('div');b.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';
+        const mk=(f,ph)=>{const x=document.createElement('input');x.type='text';x.value=row[f]||'';x.placeholder=ph;x.setAttribute('aria-label',ph);x.oninput=()=>{mat();K.rows[i][f]=x.value;save()};return x};
+        b.append(mk('label',kind==='fx'?'Modèle':'Type'),mk('sub',kind==='fx'?'Mode':'Longueur'));
       }else{
         a=document.createElement('input');a.type='color';a.value=row.color||'#D98A1E';a.setAttribute('aria-label','Couleur');a.oninput=()=>{row.color=a.value;save()};
         b=document.createElement('input');b.type='text';b.value=row.label||'';b.placeholder='ex. Soca 25 m ×2';b.setAttribute('aria-label','Texte');b.oninput=()=>{row.label=b.value;save()};
       }
-      const tl=document.createElement('div');tl.className='tools';tl.appendChild(btn('✕','Retirer la ligne',()=>{K.rows.splice(i,1);renderKits();draw()}));
+      const tl=document.createElement('div');tl.className='tools';tl.appendChild(btn('✕','Retirer la ligne',()=>{mat();K.rows.splice(i,1);if(!K.rows.length&&kind!=='cab')K.rows.push({label:'',sub:''});renderKits();draw()}));
       r.append(a,b,tl);L.appendChild(r)});
     d.appendChild(L);
-    if(kind==='cab'){const add=document.createElement('button');add.type='button';add.className='btn';add.style.cssText='width:100%;margin-top:8px';add.textContent='+ Câble';add.onclick=()=>{K.rows.push({color:'#D98A1E',label:''});renderKits();const ins=box.querySelectorAll('.kit:last-child input[type=text]');if(ins.length)ins[ins.length-1].focus()};d.appendChild(add)}
+    const bar=document.createElement('div');bar.style.cssText='display:flex;gap:8px;margin-top:8px';
+    const add=document.createElement('button');add.type='button';add.className='btn';add.style.flex='1';add.textContent=kind==='cab'?'+ Câble':'+ Ligne';
+    add.onclick=()=>{mat();K.rows.push(kind==='cab'?{color:'#D98A1E',label:''}:{label:'',sub:''});renderKits();const ins=d.isConnected?box.querySelectorAll('.kit')[KITS.findIndex(x=>x[0]===kind)].querySelectorAll('input[type=text]'):[];const last=[...ins].filter(x=>!x.value).shift();if(last)last.focus()};bar.appendChild(add);
+    if(kind!=='cab'&&(K.rows.length||K.img)){const rz=document.createElement('button');rz.type='button';rz.className='btn';rz.textContent='↺ MVR';rz.title='Revenir à la légende du MVR';rz.setAttribute('aria-label','Revenir à la légende du MVR');rz.onclick=()=>{K.rows=[];K.img=null;renderKits();draw()};bar.appendChild(rz)}
+    d.appendChild(bar);
     box.appendChild(d);
   });
 }
