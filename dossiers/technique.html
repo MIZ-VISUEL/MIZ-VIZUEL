@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.9.2';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.10.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.9.2">
+<link rel="stylesheet" href="style.css?v=1.10.0">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -45,6 +45,7 @@
 <label class="drop" id="sMvr">MVR<input type="file" accept=".mvr,.zip"></label>
 <label class="drop" id="sSyno">PDF SYNO<input type="file" accept="application/pdf,.pdf"></label>
 <label class="drop" id="sRack">PDF RACK<input type="file" accept="application/pdf,.pdf"></label>
+<label class="drop" id="sLeg">Capture de légende<input type="file" accept="image/*"></label>
 <label class="drop" id="sCov">Image de couverture<input type="file" accept="image/*"></label>
 </div>
 <button type="button" class="btn pri" id="sGo">Continuer</button>
@@ -84,6 +85,8 @@
 <fieldset>
 <legend>Légende</legend>
 <div class="legchip" id="legchip" draggable="true" tabindex="0" role="button" aria-label="Glisser la légende sur une page">⠿ Glisser sur une page</div>
+<label class="drop" id="lgdrop">Capture de légende<input type="file" id="lgfile" accept="image/*"></label>
+<div class="ritem" id="lgitem" hidden><img id="lgthumb" alt=""><div class="nm">Capture utilisée</div><div class="tools"><button type="button" class="ic" id="lgdel" title="Retirer" aria-label="Retirer la capture de légende">✕</button></div></div>
 <div class="edl" id="legEd"></div>
 <button class="btn" type="button" id="legAdd" style="width:100%;margin-top:8px">+ Ligne</button>
 </fieldset>
@@ -151,10 +154,10 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.9.2"></script>
-<script src="plans.js?v=1.9.2"></script>
-<script src="synorack.js?v=1.9.2"></script>
-<script src="mvrgeo.js?v=1.9.2"></script>
+<script src="common.js?v=1.10.0"></script>
+<script src="plans.js?v=1.10.0"></script>
+<script src="synorack.js?v=1.10.0"></script>
+<script src="mvrgeo.js?v=1.10.0"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -312,6 +315,7 @@ function pageMat(c,t,i,n){
 
 /* ---------- légende déplaçable sur les pages ---------- */
 function drawSticker(c,t,st){
+  if(S.legImg){const im=S.legImg.img,w=st.w||700,h=w*im.height/im.width;c.drawImage(im,st.x,st.y,w,h);return {x:st.x,y:st.y,w,h,img:1}}
   const rows=legendRows().filter(r=>!r.hide&&(r.model||r.mode));if(!rows.length)return null;
   c.textBaseline='top';let w=0;
   rows.forEach(r=>{font(c,700,24);const a=c.measureText(r.model).width;font(c,500,22);const b=r.mode?c.measureText(r.mode).width+28:0;w=Math.max(w,a+b)});
@@ -381,8 +385,8 @@ function draw(){
           if(![...e.dataTransfer.types].includes('text/miz-legend'))return;e.preventDefault();cw.classList.remove('over');const q=d._p;if(!q)return;
           const r=cw.getBoundingClientRect(),k=W/r.width;S.stickers[q.key]={x:(e.clientX-r.left)*k-40,y:(e.clientY-r.top)*k-30};draw()});
         cw.addEventListener('pointerdown',e=>{const q=d._p;if(!q)return;const st=S.stickers[q.key];const r=cw.getBoundingClientRect(),k=W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k,b=st&&st.box;
-          if(!b||px<b.x||px>b.x+b.w||py<b.y||py>b.y+b.h){placedDown(e,d,cw,q,px,py,r,k);return}e.preventDefault();cw.setPointerCapture(e.pointerId);const ox=px-b.x,oy=py-b.y;cw.style.cursor='grabbing';
-          const mv=ev=>{st.x=(ev.clientX-r.left)*k-ox;st.y=(ev.clientY-r.top)*k-oy;paint(d)};
+          if(!b||px<b.x||px>b.x+b.w||py<b.y||py>b.y+b.h){placedDown(e,d,cw,q,px,py,r,k);return}e.preventDefault();cw.setPointerCapture(e.pointerId);const ox=px-b.x,oy=py-b.y,rs=b.img&&px>b.x+b.w-60&&py>b.y+b.h-60;cw.style.cursor=rs?'nwse-resize':'grabbing';
+          const mv=ev=>{const x=(ev.clientX-r.left)*k,y=(ev.clientY-r.top)*k;if(rs)st.w=Math.max(150,x-st.x);else{st.x=x-ox;st.y=y-oy}paint(d)};
           const up=()=>{cw.removeEventListener('pointermove',mv);cw.removeEventListener('pointerup',up);cw.style.cursor='';save()};
           cw.addEventListener('pointermove',mv);cw.addEventListener('pointerup',up)});
       }
@@ -629,10 +633,10 @@ $('plogo').onchange=async()=>{
 /* ---------- sauvegarde ---------- */
 const persist=M.autosaver(async()=>{
   if(!S.id)return;
-  const o={id:S.id,type:'technique',at:Date.now(),legEd:S.legEd,legExtra:S.legExtra,stEd:S.stEd,stExtra:S.stExtra,ppages:S.ppages,placed:Object.fromEntries(Object.entries(S.placed).map(([k,a])=>[k,a.map(o=>({imgId:o.imgId,x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w)}))])),stickers:Object.fromEntries(Object.entries(S.stickers).map(([k,v])=>[k,{x:Math.round(v.x),y:Math.round(v.y)}])),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
+  const o={id:S.id,type:'technique',at:Date.now(),legEd:S.legEd,legExtra:S.legExtra,stEd:S.stEd,stExtra:S.stExtra,ppages:S.ppages,placed:Object.fromEntries(Object.entries(S.placed).map(([k,a])=>[k,a.map(o=>({imgId:o.imgId,x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w)}))])),stickers:Object.fromEntries(Object.entries(S.stickers).map(([k,v])=>[k,{x:Math.round(v.x),y:Math.round(v.y),w:v.w?Math.round(v.w):undefined}])),name:val('name'),client:val('client'),v:{},skip:S.skip,presta:S.presta?S.presta.id:null,fixtures:S.allFx,structs:S.allStructs,supports:S.allSup,objects:S.allObjs,layers:S.layers,mvrName:S.mvrName,dxfId:S.dxfId,dxfName:S.dxfName,synoId:S.synoId,synoName:S.synoName,rackId:S.rackId,rackName:S.rackName};
   FIELDS.forEach(k=>o.v[k]=$(k).value);CHECKS.forEach(k=>o.v[k]=$(k).checked);
-  const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;
-  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
+  const im=a=>a.map(x=>({imgId:x.imgId,label:x.label||''}));o.plans=im(S.plans);o.synos=im(S.synos);o.cover=S.cover?S.cover.imgId:null;o.legImg=S.legImg?S.legImg.imgId:null;
+  o.images=[...o.plans,...o.synos].map(x=>x.imgId).concat(o.cover?[o.cover]:[],o.legImg?[o.legImg]:[],[o.dxfId,o.synoId,o.rackId].filter(Boolean));
   await M.put('projets',o);
 },s=>$('saved').textContent=s);
 function save(){if(!loading)persist()}
@@ -649,24 +653,28 @@ async function load(){
       const ld=async a=>{const r=[];for(const x of a||[]){const img=await M.loadStored(x.imgId).catch(()=>null);if(img)r.push({img,imgId:x.imgId,label:x.label})}return r};
       S.plans=await ld(o.plans);S.synos=await ld(o.synos);
       if(Array.isArray(o.ppages)){S.ppages=o.ppages;S.placed=o.placed||{}}else{S.plans.forEach(it=>{const id='pl'+it.imgId;S.ppages.push({id,label:it.label||''});S.placed[id]=[fitIn(it)]})}
+      if(o.legImg){const img=await M.loadStored(o.legImg).catch(()=>null);if(img)S.legImg={img,imgId:o.legImg}}
       if(o.cover){const img=await M.loadStored(o.cover).catch(()=>null);if(img)S.cover={img,imgId:o.cover}}
       if(o.synoId){const bl=await M.get('images',o.synoId).catch(()=>null);if(bl){S.synoId=o.synoId;await setSyno(bl,o.synoName||'SYNO.pdf')}}
       if(o.rackId){const bl=await M.get('images',o.rackId).catch(()=>null);if(bl){S.rackId=o.rackId;await setRack(bl,o.rackName||'RACK.pdf')}}
       S.presta=S.lib.find(p=>p.id===o.presta)||null;$('saved').textContent='Enregistré';
     }else{S.id=M.uid();S.presta=S.lib[0]||null;history.replaceState(null,'','?id='+S.id);fresh=true}
   }catch(e){S.id=S.id||M.uid();$('saved').textContent='Sauvegarde indisponible sur ce navigateur'}
-  renderLists();renderLib();applyLayers();mvrInfo();renderLegEd();renderStEd();loading=false;draw();M.idle();if(fresh)openSetup();
+  renderLists();renderLib();legImgUI();applyLayers();mvrInfo();renderLegEd();renderStEd();loading=false;draw();M.idle();if(fresh)openSetup();
 }
 
+function legImgUI(){$('lgitem').hidden=!S.legImg;$('lgdrop').hidden=!!S.legImg;if(S.legImg)$('lgthumb').src=S.legImg.img.src}
+dropzone($('lgdrop'),$('lgfile'),async fs=>{const f=fs.find(f=>f.type&&f.type.startsWith('image/'));if(!f)return;if(S.legImg)M.del('images',S.legImg.imgId).catch(()=>{});const imgId=await M.saveImage(f);S.legImg={img:await M.loadImg(URL.createObjectURL(f)),imgId};legImgUI();draw()});
+$('lgdel').onclick=()=>{if(S.legImg)M.del('images',S.legImg.imgId).catch(()=>{});S.legImg=null;legImgUI();draw()};
 /* ---------- écran d'import ---------- */
 function setupState(){
   const ok=(id,on,txt)=>{const z=$(id);z.classList.toggle('done',!!on);z.dataset.st=on?txt:''};
   ok('sCap',S.plans.length,`${S.plans.length} capture${S.plans.length>1?'s':''}`);
   ok('sMvr',S.mvrName,`${S.mvrName} · ${S.fixtures.length} machines`);
-  ok('sSyno',S.syno,'chargé');ok('sRack',S.racks.length,`${S.racks.length} rack${S.racks.length>1?'s':''}`);ok('sCov',S.cover,'chargée');
+  ok('sSyno',S.syno,'chargé');ok('sRack',S.racks.length,`${S.racks.length} rack${S.racks.length>1?'s':''}`);ok('sCov',S.cover,'chargée');ok('sLeg',S.legImg,'chargée');
   const T=$('sThumbs');T.replaceChildren(...S.plans.map(it=>{const i=document.createElement('img');i.src=it.img.src;i.alt=it.label||'';return i}));
 }
-[['sCap','pdrop'],['sMvr','mdrop'],['sSyno','yndrop'],['sRack','rkdrop'],['sCov','cdrop']].forEach(([a,b])=>dropzone($(a),$(a).querySelector('input'),async fs=>{await $(b)._fn(fs);setupState()}));
+[['sCap','pdrop'],['sMvr','mdrop'],['sSyno','yndrop'],['sRack','rkdrop'],['sCov','cdrop'],['sLeg','lgdrop']].forEach(([a,b])=>dropzone($(a),$(a).querySelector('input'),async fs=>{await $(b)._fn(fs);setupState()}));
 function openSetup(){$('sName').value=val('name');setupState();$('setup').hidden=false}
 $('sOpen').onclick=openSetup;
 $('sGo').onclick=()=>{if($('sName').value.trim()){$('name').value=$('sName').value.trim()}$('setup').hidden=true;draw()};

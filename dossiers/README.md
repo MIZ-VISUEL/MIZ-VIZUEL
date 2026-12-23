@@ -37,3 +37,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - Écran d’import au départ (captures, MVR, SYNO, RACK, couverture), bouton « Importer » pour y revenir.
 - Structure : plus de métrage total.
 - 1.9.2 : séparateur orange et espace plus large entre deux tableaux d’une même page.
+- 1.10.0 : capture de légende (image Capture) utilisée à la place de la légende courte, redimensionnable par le coin.
