@@ -42,3 +42,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - 1.12.1 : ajouter / retirer des lignes dans chaque légende (même depuis capture ou MVR), « ↺ MVR », bloc Recap machines retiré.
 - 1.13.0 : Recap machines dans le dossier design (capture → icônes, lignes à la main, glisser / déplacer / agrandir / Suppr).
 - 1.13.3 : légendes : le nombre entre parenthèses de la capture est retiré.
+- 1.14.0 : champ Version dans le dossier design (couverture, pied de page, nom du PDF), version affichée dans la liste des projets.

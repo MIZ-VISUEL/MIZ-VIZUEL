@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier design</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.13.3';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.14.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.13.3">
+<link rel="stylesheet" href="style.css?v=1.14.0">
 <style>
 .legchip{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px dashed var(--ac);border-radius:6px;color:var(--ac);font-weight:700;cursor:grab;margin-bottom:10px;user-select:none}
 .cw.over{outline:3px solid var(--ac)}
@@ -31,8 +31,7 @@
 <input type="text" id="name" >
 <label class="f" for="client">Client</label>
 <input type="text" id="client" >
-<label class="f" for="date">Date</label>
-<input type="text" id="date" >
+<div class="row"><div style="flex:1"><label class="f" for="date">Date</label><input type="text" id="date"></div><div style="width:110px"><label class="f" for="version">Version</label><input type="text" id="version" value="V1"></div></div>
 <label class="f" for="eyebrow">Sous-titre</label>
 <input type="text" id="eyebrow" value="Scénographie lumière">
 </fieldset>
@@ -86,15 +85,15 @@
 </div>
 
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="common.js?v=1.13.3"></script>
-<script src="legend.js?v=1.13.3"></script>
+<script src="common.js?v=1.14.0"></script>
+<script src="legend.js?v=1.14.0"></script>
 <script>
 {
 const W=1920,H=1080,AC='#D98A1E',BG='#0B0B0B',INK='#F0F0F0',GR='#7A7A7A',MU='#8A8A8A';
 const M=MIZ,$=id=>document.getElementById(id);
 const C0=()=>({x:.5,y:.5,z:1});
 const S={id:null,renders:[],cover:0,crop:C0(),scene:null,skipCover:false,skipEnd:false,presta:null,lib:[],recap:{rows:[]},imgs:{},stickers:{},placed:{},sel:null};
-const FIELDS=['name','client','date','eyebrow','cname','crole','cphone','cmail'],CHECKS=['sceneOn','prestaOn'];
+const FIELDS=['name','client','date','version','eyebrow','cname','crole','cphone','cmail'],CHECKS=['sceneOn','prestaOn'];
 const IMG={};
 let loading=true;
 
@@ -117,7 +116,7 @@ function pageCover(c){
   let size=120;font(c,900,size);let lines=wrap(c,name,800);
   while(lines.length>3&&size>64){size-=8;font(c,900,size);lines=wrap(c,name,800)}
   c.fillStyle=INK;lines.forEach((l,i)=>tracked(c,l,128,440+i*size*.95,-size*.03));
-  const cd=[val('client'),val('date')].filter(Boolean).join('  ·  ');
+  const cd=[val('client'),val('date'),val('version')].filter(Boolean).join('  ·  ');
   if(cd){font(c,600,24);c.fillStyle=MU;tracked(c,cd.toUpperCase(),128,880,2.9)}
 }
 function chip(c,num,label){
@@ -134,6 +133,7 @@ function footer(c,i,n){
   const a=String(i).padStart(2,'0')+' ',s='/',b=' '+String(n).padStart(2,'0');
   const wa=c.measureText(a).width,ws=c.measureText(s).width,wb=c.measureText(b).width,x=1792-wa-ws-wb;
   c.fillStyle=INK;c.fillText(a,x,H-52);c.fillStyle=AC;c.fillText(s,x+wa,H-52);c.fillStyle=INK;c.fillText(b,x+wa+ws,H-52);
+  const v=val('version');if(v){font(c,700,20);c.fillStyle=MU;const vt=v.toUpperCase(),vw=measureTracked(c,vt,3);tracked(c,vt,x-40-vw,H-70,3)}
 }
 function pageRender(c,img,num,label,i,n,cr){
   cr=cr||C0();c.fillStyle=BG;c.fillRect(0,0,W,H);coverF(c,img,0,0,W,H,cr.x,cr.y,cr.z);
@@ -404,7 +404,7 @@ $('xgo').onclick=()=>{
       const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'px',format:[W,H],hotfixes:['px_scaling'],compress:true});
       const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
       pages().filter(p=>p.inc).forEach((p,i)=>{p.draw(c);overlay(c,p.key,false);if(i)pdf.addPage([W,H],'landscape');pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,W,H)});
-      M.download(pdf.output('blob'),`MIZ-VISUEL_${M.fileSlug(val('name'))}_DOSSIER-DESIGN.pdf`);
+      M.download(pdf.output('blob'),`MIZ-VISUEL_${M.fileSlug(val('name'))}_DOSSIER-DESIGN_${M.fileSlug(val('version')||'V1')}.pdf`);
       $('status').textContent='PDF prêt.';
     }catch(e){$('status').textContent='Export impossible : '+(e&&e.message||'erreur')}
     finally{b.disabled=false}
