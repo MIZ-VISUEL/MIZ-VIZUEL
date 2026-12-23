@@ -79,13 +79,35 @@ const LEGEND = (() => {
     }
     g.putImageData(im, 0, 0); return o;
   }
+  // retire le dernier mot s'il est entre parenthèses, ex. « (52) »
+  function strip(img) {
+    if (img._s) return img._s;
+    const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const A = g.getImageData(0, 0, w, h).data, col = [];
+    for (let x = 0; x < w; x++) { let t = -1, b = -1; for (let y = 0; y < h; y++) if (A[(y * w + x) * 4 + 3] > 70) { if (t < 0) t = y; b = y; } col.push(t < 0 ? null : [t, b]); }
+    const gl = []; let cur = null;
+    col.forEach((v, x) => { if (v) { if (!cur) cur = { x0: x, x1: x, t: v[0], b: v[1] }; else { cur.x1 = x; cur.t = Math.min(cur.t, v[0]); cur.b = Math.max(cur.b, v[1]); } } else if (cur) { gl.push(cur); cur = null; } });
+    if (cur) gl.push(cur);
+    if (gl.length < 3) return img._s = img;
+    const top = Math.min(...gl.map(q => q.t)), bot = Math.max(...gl.map(q => q.b)), H = bot - top + 1;
+    const bs = gl.map(q => q.b).sort((a, b) => a - b), base = bs[Math.floor(bs.length / 2)];
+    const par = q => (q.x1 - q.x0 + 1) < H * .4 && q.b > base + H * .06 && q.t <= top + H * .15;
+    // « ) » final, puis on remonte jusqu'au « ( » précédé d'un espace
+    if (!par(gl[gl.length - 1])) return img._s = img;
+    let start = -1; for (let k = gl.length - 2; k > 0 && k >= gl.length - 8; k--) if (par(gl[k]) && gl[k].x0 - gl[k - 1].x1 > H * .12) { start = k; break; }
+    if (start < 1) return img._s = img;
+    const cut = Math.max(1, gl[start - 1].x1 + 3), o = document.createElement('canvas'); o.width = cut; o.height = h;
+    o.getContext('2d').drawImage(img, 0, 0); return img._s = o;
+  }
   // recolore un masque (cache par couleur)
-  function tint(img, color) {
+  function tint(img0, color) {
+    const img = strip(img0);
     img._t = img._t || {}; if (img._t[color]) return img._t[color];
     const o = document.createElement('canvas'); o.width = img.width; o.height = img.height;
     const g = o.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, o.width, o.height);
     return img._t[color] = o;
   }
   const toBlob = cv => new Promise(ok => cv.toBlob(ok, 'image/png'));
-  return { parse, tint, toBlob };
+  return { parse, tint, strip, toBlob };
 })();

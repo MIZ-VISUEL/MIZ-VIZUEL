@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier technique</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.13.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.13.3';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.13.0">
+<link rel="stylesheet" href="style.css?v=1.13.3">
 <style>
 .mvr{background:var(--sf);border-radius:6px;padding:12px 14px;margin-top:10px;font-size:14px}
 .mvr b{color:var(--ink)}
@@ -164,11 +164,11 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/dxf-parser.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="common.js?v=1.13.0"></script>
-<script src="plans.js?v=1.13.0"></script>
-<script src="synorack.js?v=1.13.0"></script>
-<script src="mvrgeo.js?v=1.13.0"></script>
-<script src="legend.js?v=1.13.0"></script>
+<script src="common.js?v=1.13.3"></script>
+<script src="plans.js?v=1.13.3"></script>
+<script src="synorack.js?v=1.13.3"></script>
+<script src="mvrgeo.js?v=1.13.3"></script>
+<script src="legend.js?v=1.13.3"></script>
 <script>
 {
 const W=2480,H=1754,MX=110;
@@ -342,7 +342,7 @@ function drawSticker(c,t,st){
   const rows=sn.rows.filter(r=>r.txt?S.imgs[r.txt]:(r.label||r.sub));if(!rows.length)return null;
   const RH=64,pad=32,hasIc=rows.some(r=>r.icon||r.color),IW=hasIc?150:0,G=hasIc?24:0;
   c.textBaseline='top';let tw=0;
-  rows.forEach(r=>{if(r.txt){const im=S.imgs[r.txt];tw=Math.max(tw,im.width*34/im.height)}else{font(c,700,26);let a=c.measureText(r.label||'').width;if(r.sub){font(c,500,24);a+=c.measureText(r.sub).width+24}tw=Math.max(tw,a)}});
+  rows.forEach(r=>{if(r.txt){const im=LEGEND.strip(S.imgs[r.txt]);tw=Math.max(tw,im.width*34/im.height)}else{font(c,700,26);let a=c.measureText(r.label||'').width;if(r.sub){font(c,500,24);a+=c.measureText(r.sub).width+24}tw=Math.max(tw,a)}});
   const nw=Math.min(1600,pad*2+IW+G+tw),nh=70+rows.length*RH+10,sc=(st.w||nw)/nw;
   c.save();c.translate(st.x,st.y);c.scale(sc,sc);
   c.fillStyle=t.band;c.fillRect(0,0,nw,nh);c.fillStyle=t.ac;c.fillRect(0,0,8,nh);
@@ -732,7 +732,7 @@ function renderKits(){
       const r=document.createElement('div');r.className='ritem';let a,b;
       if(row.txt){
         a=document.createElement('img');a.alt='';if(row.icon){a.src=S.imgs[row.icon].toDataURL?S.imgs[row.icon].toDataURL():S.imgs[row.icon].src;a.draggable=true;a.title='Glisser sur une page';a.style.cursor='grab';a.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-img',row.icon);e.dataTransfer.effectAllowed='copy'})}
-        b=document.createElement('img');b.className='tx';b.alt='';const tm=S.imgs[row.txt];b.src=tm.toDataURL?tm.toDataURL():tm.src;
+        b=document.createElement('img');b.className='tx';b.alt='';const tm=LEGEND.strip(S.imgs[row.txt]);b.src=tm.toDataURL?tm.toDataURL():tm.src;
       }else if(kind!=='cab'&&!row.color){
         a=document.createElement('div');
         b=document.createElement('div');b.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';

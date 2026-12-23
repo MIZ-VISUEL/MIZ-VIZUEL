@@ -41,3 +41,4 @@ DXF et MVR : bouton « Choisir les calques… » pour activer ou désactiver cha
 - 1.12.0 : 3 légendes (machines, structure, câblage). Capture de légende découpée en icônes couleur à glisser. Légende figée quand on la pose. Sélection + Suppr / « Supprimer la légende ».
 - 1.12.1 : ajouter / retirer des lignes dans chaque légende (même depuis capture ou MVR), « ↺ MVR », bloc Recap machines retiré.
 - 1.13.0 : Recap machines dans le dossier design (capture → icônes, lignes à la main, glisser / déplacer / agrandir / Suppr).
+- 1.13.3 : légendes : le nombre entre parenthèses de la capture est retiré.

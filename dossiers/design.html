@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MIZ VISUEL — Dossier design</title>
-<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.13.0';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
+<script>/* mise à jour automatique : recharge si une nouvelle version est en ligne */(()=>{const V='1.13.3';fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==V){const u=new URL(location.href);if(u.searchParams.get('_v')===j.v)return;u.searchParams.set('_v',j.v);location.replace(u.toString())}}).catch(()=>{})})()</script>
 <link rel="icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1.13.0">
+<link rel="stylesheet" href="style.css?v=1.13.3">
 <style>
 .legchip{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px dashed var(--ac);border-radius:6px;color:var(--ac);font-weight:700;cursor:grab;margin-bottom:10px;user-select:none}
 .cw.over{outline:3px solid var(--ac)}
@@ -86,8 +86,8 @@
 </div>
 
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="common.js?v=1.13.0"></script>
-<script src="legend.js?v=1.13.0"></script>
+<script src="common.js?v=1.13.3"></script>
+<script src="legend.js?v=1.13.3"></script>
 <script>
 {
 const W=1920,H=1080,AC='#D98A1E',BG='#0B0B0B',INK='#F0F0F0',GR='#7A7A7A',MU='#8A8A8A';
@@ -160,7 +160,7 @@ function drawRecap(c,st){
   const rows=(st.snap.rows||[]).filter(r=>r.txt?S.imgs[r.txt]:(r.label||r.sub));if(!rows.length)return null;
   const RH=54,pad=28,hasIc=rows.some(r=>r.icon),IW=hasIc?120:0,G=hasIc?20:0;
   c.textBaseline='top';let tw=0;
-  rows.forEach(r=>{if(r.txt){const im=S.imgs[r.txt];tw=Math.max(tw,im.width*28/im.height)}else{font(c,700,22);let a=c.measureText(r.label||'').width;if(r.sub){font(c,500,20);a+=c.measureText(r.sub).width+20}tw=Math.max(tw,a)}});
+  rows.forEach(r=>{if(r.txt){const im=LEGEND.strip(S.imgs[r.txt]);tw=Math.max(tw,im.width*28/im.height)}else{font(c,700,22);let a=c.measureText(r.label||'').width;if(r.sub){font(c,500,20);a+=c.measureText(r.sub).width+20}tw=Math.max(tw,a)}});
   const nw=Math.min(1400,pad*2+IW+G+tw),nh=62+rows.length*RH+8,sc=(st.w||nw)/nw;
   c.save();c.translate(st.x,st.y);c.scale(sc,sc);
   c.fillStyle='rgba(11,11,11,.9)';c.fillRect(0,0,nw,nh);c.fillStyle=AC;c.fillRect(0,0,6,nh);
@@ -183,7 +183,7 @@ function renderRecap(){
   S.recap.rows.forEach((row,i)=>{
     const r=document.createElement('div');r.className='ritem';let a,b;
     if(row.txt){a=document.createElement('img');a.alt='';if(row.icon){const im=S.imgs[row.icon];a.src=im.toDataURL?im.toDataURL():im.src;a.draggable=true;a.title='Glisser sur une page';a.style.cursor='grab';a.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/miz-img',row.icon);e.dataTransfer.effectAllowed='copy'})}
-      b=document.createElement('img');b.className='tx';b.alt='';const tm=S.imgs[row.txt];b.src=tm.toDataURL?tm.toDataURL():tm.src}
+      b=document.createElement('img');b.className='tx';b.alt='';const tm=LEGEND.strip(S.imgs[row.txt]);b.src=tm.toDataURL?tm.toDataURL():tm.src}
     else{a=document.createElement('div');b=document.createElement('div');b.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';
       const mk=(f,ph)=>{const x=document.createElement('input');x.type='text';x.value=row[f]||'';x.placeholder=ph;x.setAttribute('aria-label',ph);x.oninput=()=>{row[f]=x.value;save()};return x};b.append(mk('label','Modèle'),mk('sub','Quantité / mode'))}
     const tl=document.createElement('div');tl.className='tools';const x=document.createElement('button');x.type='button';x.className='ic';x.textContent='✕';x.title='Retirer la ligne';x.setAttribute('aria-label','Retirer la ligne');x.onclick=()=>{S.recap.rows.splice(i,1);renderRecap();save()};tl.appendChild(x);
